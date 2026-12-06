@@ -1,0 +1,44 @@
+package abflow.adapters.postgres
+
+import abflow.application.StrategyRepository
+import abflow.domain.*
+import doobie.*
+import doobie.implicits.*
+import doobie.postgres.implicits.*
+import zio.Task
+import zio.interop.catz.*
+
+import java.time.OffsetDateTime
+
+final class PostgresStrategyRepository(xa: Transactor[Task]) extends StrategyRepository:
+  private final case class Row(
+      id: String,
+      version: Int,
+      mode: String,
+      dcoKeys: List[String],
+      scriptType: String,
+      file: String,
+      createdAt: OffsetDateTime,
+      executionOrder: Int,
+      sql: String
+  ):
+    def script: StrategyScript =
+      StrategyScript(ScriptType.valueOf(scriptType), file, createdAt, executionOrder, sql)
+
+  def load: Task[StrategySnapshot] =
+    sql"""
+      SELECT s.id, s.active_version, s.mode::text, v.dco_keys,
+             script.script_type::text, script.script_file, script.created_at, script.execution_order, script.script_sql
+      FROM registry.sql_strategies AS s
+      JOIN registry.sql_strategy_versions AS v ON v.strategy_id = s.id AND v.version = s.active_version
+      JOIN registry.sql_strategy_scripts AS script ON script.strategy_id = s.id AND script.version = s.active_version
+      WHERE s.mode <> 'disabled' AND script.enabled
+      ORDER BY s.id, script.execution_order, script.created_at, script.id
+    """.query[Row].to[Vector].transact(xa).map { rows =>
+      val strategies = rows.groupBy(_.id).valuesIterator.map { strategyRows =>
+        val first = strategyRows.head
+        val mode = if first.mode == "enabled" then StrategyMode.Enabled else StrategyMode.Shadow
+        Strategy(StrategyRef(first.id, first.version), mode, first.dcoKeys.toVector, strategyRows.map(_.script))
+      }.toVector
+      StrategySnapshot(strategies.sortBy(_.ref.id))
+    }

@@ -1,0 +1,12 @@
+{
+  "id": "npv-cutoff",
+  "version": 1,
+  "name": "Фильтрация по NPV",
+  "description": "Сравнивает NPV оффера с порогом",
+  "dco_keys": [],
+  "scripts": [
+    {"script_type": "IS_APPLICABLE", "script_file": "is_applicable.sql"},
+    {"script_type": "PRODUCT_SELECTION", "script_file": "product_selection.sql"},
+    {"script_type": "OFFER_PROCESSING", "script_file": "offer_processing.sql"}
+  ]
+}
