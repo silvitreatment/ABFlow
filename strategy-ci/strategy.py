@@ -92,8 +92,7 @@ def check_sql(path):
         for script in strategy["scripts"]:
             with connection.transaction(force_rollback=True):
                 connection.execute("SET LOCAL statement_timeout = '2s'")
-                connection.execute("SELECT strategy_runtime.prepare_request(gen_random_uuid())")
-                connection.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+                connection.execute("SET LOCAL search_path = pg_catalog, strategy_runtime, pg_temp")
                 connection.execute("DECLARE validation_cursor CURSOR FOR " + script["script_sql"], prepare=True)
             print(f"PASS {script['script_file']}")
 

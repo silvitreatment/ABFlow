@@ -25,6 +25,8 @@ jobs:
       - name: Validate manifest and bundle SQL
         run: python3 abflow/strategy-ci/strategy.py bundle strategy.json bundle.json
       - name: Start disposable PostgreSQL and ABFlow
+        env:
+          ABFLOW_REFRESH_SECONDS: 1
         run: docker compose -f abflow/compose.yaml up --build --wait --wait-timeout 60
       - name: Install PostgreSQL client for Python
         run: |
