@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: abflow
+      POSTGRES_USER: abflow_admin
+      POSTGRES_PASSWORD: ${ABFLOW_ADMIN_PASSWORD:-local-admin}
+      ABFLOW_REGISTRY_PASSWORD: ${ABFLOW_REGISTRY_PASSWORD:-local-registry}
+      ABFLOW_RUNTIME_PASSWORD: ${ABFLOW_RUNTIME_PASSWORD:-local-runtime}
+      ABFLOW_PUBLISHER_PASSWORD: ${ABFLOW_PUBLISHER_PASSWORD:-local-publisher}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/docker/010-init.sh:/docker-entrypoint-initdb.d/010-init.sh:ro
+      - ./db/migrations:/opt/abflow/migrations:ro
+      - ./db/roles.sql:/opt/abflow/roles.sql:ro
+    ports:
+      - "127.0.0.1:${ABFLOW_POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U abflow_admin -d abflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  abflow:
+    build: .
+    environment:
+      ABFLOW_JDBC_URL: jdbc:postgresql://postgres:5432/abflow
+      ABFLOW_REGISTRY_PASSWORD: ${ABFLOW_REGISTRY_PASSWORD:-local-registry}
+      ABFLOW_RUNTIME_PASSWORD: ${ABFLOW_RUNTIME_PASSWORD:-local-runtime}
+    ports:
+      - "127.0.0.1:${ABFLOW_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

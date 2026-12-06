@@ -1,0 +1,35 @@
+[
+  {
+    "name": "Выбирает BNPL из запрошенных продуктов",
+    "endpoint": "product_selection",
+    "request": {"amount": 1000, "interface": {"name": "Dolyame", "channel": "Online"}, "productTypes": ["BNPL", "RPK"]},
+    "response": {
+      "products": [{"productType": "BNPL"}],
+      "partner": {"pointId": "", "pointName": "", "isBnplMultiOffer": false},
+      "strategy": {"strategyId": "npv-cutoff"}
+    }
+  },
+  {
+    "name": "Возвращает AGR, REJ и исходный оффер без оценки",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "npv-cutoff",
+      "ssoId": "fixture",
+      "bnplOffers": [
+        {"offerId": "low", "npv": -1},
+        {"offerId": "high", "npv": 20},
+        {"offerId": "unevaluated", "maxTerm": 4}
+      ],
+      "posOffers": []
+    },
+    "response": {
+      "bnplOffers": [
+        {"offerId": "low", "npv": -1, "status": "REJ", "order": 2, "rejectReason": "NPV_CUTOFF"},
+        {"offerId": "high", "npv": 20, "status": "AGR", "order": 1},
+        {"offerId": "unevaluated", "maxTerm": 4}
+      ],
+      "posOffers": [],
+      "strategy": {"strategyId": "npv-cutoff"}
+    }
+  }
+]
