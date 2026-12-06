@@ -11,8 +11,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 COPY build.sbt ./
 RUN --mount=type=cache,target=/root/.cache/coursier \
     --mount=type=cache,target=/root/.sbt \
-    java -jar /opt/sbt-launch.jar update
-COPY src ./src
+    java -jar /opt/sbt-launch.jar service/update
+COPY db ./db
+COPY service ./service
 RUN --mount=type=cache,target=/root/.cache/coursier \
     --mount=type=cache,target=/root/.sbt \
     java -jar /opt/sbt-launch.jar dist
