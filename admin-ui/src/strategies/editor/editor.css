@@ -1,0 +1,22 @@
+.editor { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.file-tabs { padding-bottom: 3px; }
+.file-tabs button { font-family: var(--mono); overflow-wrap: anywhere; }
+.code-surface { position: relative; flex: 1; min-height: 420px; border: 1px solid #888; }
+.code-surface .cm-editor { position: absolute; inset: 0; }
+.code-surface .cm-editor .cm-scroller { font: 13px/1.5 var(--mono); }
+.code-surface .cm-editor .cm-content { padding-block: 6px; }
+.code-surface .cm-editor .cm-gutters { background: var(--panel); color: var(--muted); }
+.code-surface .cm-editor .cm-activeLine, .code-surface .cm-editor .cm-activeLineGutter { background: #eee; }
+.code-surface .cm-editor .cm-selectionMatch, .code-surface .cm-editor .cm-searchMatch { background: #ddd; }
+.code-surface .cm-editor .cm-searchMatch-selected { background: #bbb; }
+.code-surface .cm-editor.cm-focused .cm-scroller .cm-selectionLayer .cm-selectionBackground { background: #ccc; }
+.code-surface .cm-editor.cm-focused .cm-matchingBracket { background: #ddd; }
+.code-surface .cm-editor.cm-focused .cm-nonmatchingBracket { background: #ccc; text-decoration: underline; }
+.code-surface .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected="true"] { background: #333; color: #fff; }
+.code-surface .cm-editor .cm-button { background: #e8e8e8; border-radius: 0; }
+.code-surface .cm-editor .cm-button:active { background: #ccc; }
+.editor-tools { padding-top: 6px; }
+
+@media (max-width: 760px) {
+  .code-surface { min-height: 360px; }
+}

@@ -102,7 +102,7 @@ sbt -Dconfig.file=/path/to/abflow.conf runProd
 
 В SQL доступны представления `context` и `offers` над рабочими таблицами `UNLOGGED`. PostgreSQL RLS ограничивает видимость идентификатором транзакции. Представление `offers` также связывает офферы с контекстом по RequestId внутри транзакции. Поэтому параллельные запросы с одинаковым RequestId изолированы.
 
-Записи обработки откатываются при завершении сеанса. PostgreSQL ограничивает время жизни рабочей транзакции. Фоновая очистка каждые 30 секунд запускает из [Doobie-репозитория](service/src/main/scala/abflow/repository/postgres/RequestCleanupRepositoryImpl.scala) пакетный запрос с `SKIP LOCKED`. Запрос удаляет записи старше 3 минут и возвращает два счётчика.
+Записи обработки откатываются при завершении сеанса. PostgreSQL ограничивает время жизни рабочей транзакции. Фоновая очистка каждые 30 секунд запускает из [Doobie-репозитория](service/src/main/scala/abflow/strategy/execution/cleanup/postgres/RequestCleanupRepositoryImpl.scala) пакетный запрос с `SKIP LOCKED`. Запрос удаляет записи старше 3 минут и возвращает два счётчика.
 
 | Тип скрипта | Результат |
 |---|---|
@@ -150,10 +150,10 @@ WHERE id = 'npv-cutoff';
 
 ## Модули
 
-- [service](service/) — приложение Scala с пакетами `domain`, `service`, `repository`, `adapters/http` и `config`. Контракты и реализации `*Impl` находятся в отдельных файлах.
-- [db](db/) — JDBC-подключения, пул чтения и транзакции обработки. Настройки подключения, миграции, роли и инициализация PostgreSQL тоже находятся здесь.
-- [strategy-ci](strategy-ci/) — независимая проверка и публикация SQL-стратегий, пример и шаблон workflow.
+- [service](service/) — сценарии сервиса и HTTP API. В [decision](service/src/main/scala/abflow/decision/) находятся выбор продуктов, обработка офферов и shadow-воркеры. [Cutoff](service/src/main/scala/abflow/cutoff/), [DCO](service/src/main/scala/abflow/dco/) и [HTTP V2](service/src/main/scala/abflow/http/v2/) имеют свои пакеты.
+- [strategy](service/src/main/scala/abflow/strategy/) — модели SQL-стратегий, реестр и исполнитель. Синхронизация лежит в `strategy.registry`, очистка рабочих таблиц — в `strategy.execution.cleanup`. SQL-репозитории находятся в пакетах `postgres` своих областей.
+- [db](db/) — JDBC-подключения, пул чтения, транзакции, обработка ошибок БД и миграции PostgreSQL.
+- [admin-ui](admin-ui/) — редактор стратегий. Компоненты редактора SQL, фильтры, хранение черновиков, проверки и ZIP-экспорт находятся в [admin-ui/src/strategies](admin-ui/src/strategies/).
+- [strategy-ci](strategy-ci/) — CLI для сборки, проверки и публикации стратегий. Сборка bundle, HTTP-сценарии и доступ к PostgreSQL находятся в [strategy_ci](strategy-ci/strategy_ci/).
 
-В [daemons](service/src/main/scala/abflow/daemons/) синхронизация реестра и очистка повторяются через `Schedule.spaced`. Shadow-воркеры читают очередь через `Queue.take` и повторяют обработку через `Schedule.forever`.
-
-`Main` связывает зависимости через `ZLayer`. Репозиторий исполнения передаёт SQL-операции в `RuntimeTransaction` из модуля `db`; открытие соединения, применение JDBC-таймаутов и откат выполняются внутри этого модуля. Пул, синхронизация реестра, очистка и обработчики shadow живут в `Scope` приложения. Тесты подставляют свои слои, проверяют расписание фоновых процессов через `TestClock` и обновление правил Cutoff между запросами.
+`Main` связывает зависимости через `ZLayer`. Репозиторий исполнения передаёт SQL-операции в `RuntimeTransaction` из модуля `db`, где открывается соединение, применяются JDBC-таймауты и откатывается транзакция. Пул, синхронизация реестра, очистка и shadow-воркеры живут в `Scope` приложения. Тесты лежат рядом с соответствующими областями в дереве `service/src/test`.

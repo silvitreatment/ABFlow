@@ -1,6 +1,5 @@
 package abflow.db
 
-import abflow.config.DatabaseConfig
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
 import doobie.Transactor
 import zio.*
