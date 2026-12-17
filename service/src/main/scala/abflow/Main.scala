@@ -2,6 +2,7 @@ package abflow
 
 import abflow.adapters.http.{DecisionEndpoints, HttpServer}
 import abflow.config.{AppConfig, RuntimeEnvironment}
+import abflow.daemons.{RequestCleanupDaemon, ShadowJobsDaemon, StrategyRefreshDaemon}
 import abflow.db.{RegistryTransactor, RuntimeTransactionImpl}
 import abflow.repository.postgres.*
 import abflow.service.*
@@ -29,11 +30,11 @@ object Main extends ZIOAppDefault:
         StrategyExecutionRepositoryImpl.layer,
         CutoffRepositoryImpl.layer,
         RequestCleanupRepositoryImpl.layer,
-        StrategyRegistryImpl.layer,
+        StrategyRefreshDaemon.layer,
         CutoffServiceImpl.layer,
-        RequestCleanupImpl.layer,
+        RequestCleanupDaemon.layer,
         DcoStubImpl.layer,
-        ShadowJobsImpl.layer,
+        ShadowJobsDaemon.layer,
         DecisionServiceImpl.layer,
         DecisionEndpoints.layer,
         HttpServer.configLayer,
