@@ -8,6 +8,9 @@ import zio.*
 import zio.interop.catz.*
 import zio.json.*
 
+import org.postgresql.core.Parser
+import scala.jdk.CollectionConverters.*
+
 private[postgres] final class StrategySessionImpl(xa: Transactor[Task]) extends StrategySession:
   import StrategySessionImpl.*
 
@@ -28,15 +31,43 @@ private[postgres] final class StrategySessionImpl(xa: Transactor[Task]) extends 
     })
 
   private def query[A: JsonDecoder](script: StrategyScript, maxRows: Int): Task[Vector[A]] =
-    sql"SELECT result::text FROM strategy_runtime.run_script(${script.sql}, $maxRows) AS result"
-      .query[String].to[Vector].transact(xa).mapError { error =>
-        val detail = error match
-          case sql: java.sql.SQLException => s"SQLSTATE ${sql.getSQLState}"
-          case _ => error.getClass.getSimpleName
-        StrategyScriptError(script, detail)
-      }.flatMap { rows =>
-        ZIO.foreach(rows)(row => ZIO.fromEither(row.fromJson[A].left.map(StrategyScriptError(script, _))))
-      }
+    val readRows = for
+      _ <- sql"SET LOCAL search_path = pg_catalog, strategy_runtime, pg_temp".update.run
+      _ <- sql"SET LOCAL standard_conforming_strings = on".update.run
+      _ <- declareCursor(script.sql)
+      rows <- Fragment.const(s"FETCH FORWARD ${maxRows.toLong + 1} FROM strategy_result").query[String].to[Vector]
+      _ <- sql"CLOSE strategy_result".update.run
+    yield rows
+
+    readRows.transact(xa).mapError { error =>
+      val detail = error match
+        case sql: java.sql.SQLException => s"SQLSTATE ${sql.getSQLState}"
+        case invalid: IllegalArgumentException => invalid.getMessage
+        case _ => error.getClass.getSimpleName
+      StrategyScriptError(script, detail)
+    }.flatMap { rows =>
+      if rows.size > maxRows then ZIO.fail(StrategyScriptError(script, s"returned more than $maxRows rows"))
+      else ZIO.foreach(rows)(row => ZIO.fromEither(row.fromJson[A].left.map(StrategyScriptError(script, _))))
+    }
+
+  private def declareCursor(source: String): ConnectionIO[Unit] = FC.raw { connection =>
+    // PostgreSQL's JDBC parser handles semicolons inside literals and comments.
+    val statements = Parser.parseJdbcSql(source, true, false, true, false, false).asScala
+      .map(_.nativeSql)
+    require(statements.count(sql => !isOnlyComment(sql)) == 1, "expected one SQL statement")
+    val query = statements.mkString("\n")
+    val declaration =
+      s"DECLARE strategy_result NO SCROLL CURSOR FOR SELECT to_jsonb(result)::text FROM (\n$query\n) AS result"
+    require(Parser.parseJdbcSql(declaration, true, false, true, false, false).size() == 1,
+      "expected one SQL statement")
+
+    // Use a plain statement so PostgreSQL operators such as JSONB's ? need no JDBC escaping.
+    scala.util.Using.resource(connection.createStatement()) { statement =>
+      statement.setEscapeProcessing(false)
+      statement.execute(declaration)
+      ()
+    }
+  }
 
   def updateOffers(decisions: Vector[OfferDecision]): Task[Unit] =
     val batch = decisions.map(DecisionRow.from).toJson
@@ -50,6 +81,16 @@ private[postgres] final class StrategySessionImpl(xa: Transactor[Task]) extends 
     """.update.run.transact(xa).when(decisions.nonEmpty).unit
 
 private object StrategySessionImpl:
+  private def isOnlyComment(sql: String): Boolean =
+    val chars = sql.toCharArray
+    var index = 0
+    while index < chars.length do
+      if chars(index).isWhitespace then index += 1
+      else if sql.startsWith("--", index) then index = Parser.parseLineComment(chars, index) + 1
+      else if sql.startsWith("/*", index) then index = Parser.parseBlockComment(chars, index) + 1
+      else return false
+    true
+
   private final case class DecisionRow(
       offer_id: String,
       status: Option[String],

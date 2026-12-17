@@ -22,8 +22,8 @@ lazy val db = project.in(file("db")).settings(
   Compile / packageBin / mappings ++= {
     val directory = baseDirectory.value
     val migrations = (directory / "migrations" ** "*.sql").get
-    migrations.map(file => file -> s"migrations/${file.getName}") :+
-      (directory / "roles.sql" -> "roles.sql")
+    migrations.map(file => file -> s"migrations/${file.getName}") ++
+      Seq("roles.sql", "upgrade_from_legacy.sql").map(name => directory / name -> name)
   }
 )
 
@@ -33,7 +33,6 @@ lazy val service = project.in(file("service")).dependsOn(db).settings(
   libraryDependencies ++= Seq(
     "dev.zio" %% "zio" % zioVersion,
     "dev.zio" %% "zio-config-typesafe" % "4.0.6",
-    "dev.zio" %% "zio-cache" % "0.2.8",
     "com.softwaremill.sttp.tapir" %% "tapir-zio-http-server" % tapirVersion,
     "com.softwaremill.sttp.tapir" %% "tapir-json-zio" % tapirVersion,
     "org.slf4j" % "slf4j-simple" % "1.7.36" % Runtime,
