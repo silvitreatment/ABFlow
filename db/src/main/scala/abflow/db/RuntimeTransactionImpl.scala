@@ -1,6 +1,5 @@
 package abflow.db
 
-import abflow.config.DatabaseConfig
 import doobie.Transactor
 import doobie.util.transactor.Strategy
 import zio.*

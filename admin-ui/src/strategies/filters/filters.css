@@ -1,0 +1,8 @@
+.offer-filters { margin-bottom: 10px; border: 1px solid var(--line); }
+.offer-filters summary { padding: 5px 8px; background: var(--panel); cursor: pointer; }
+.offer-filter-form { display: grid; justify-items: start; gap: 6px; padding: 8px; }
+.offer-filter-form p { font-size: 13px; color: var(--muted); }
+.offer-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
+.offer-filter-row select, .offer-filter-row input { max-width: 100%; background: #fff; }
+.offer-filter-row input { width: 9rem; }
+.offer-filter-row span { padding-inline: 4px; }
