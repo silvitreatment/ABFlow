@@ -1,6 +1,8 @@
 package abflow.adapters.http
 
 import abflow.domain.*
+import io.scalaland.chimney.Transformer
+import io.scalaland.chimney.dsl.*
 import zio.json.ast.Json
 
 private[http] object V2DecisionMapper:
@@ -27,32 +29,32 @@ private[http] object V2DecisionMapper:
       partner: Option[Json],
       pointId: Option[String]
   ): ProductSelectionResponseV2 =
-    ProductSelectionResponseV2(
-      selection.products.map(p => ProductInfoV2(p.productType, p.tariffId, p.term, p.termType,
-        p.minAmount, p.maxAmount, p.cutoff, p.minClientCommission, p.maxClientCommission,
-        p.minLoanInterestRate, p.maxLoanInterestRate)).toList,
-      partnerResponse(partner, pointId),
-      StrategyMetadataV2(selection.strategy.id)
-    )
+    selection.into[ProductSelectionResponseV2]
+      .withFieldConst(_.partner, partnerResponse(partner, pointId))
+      .withFieldComputed(_.strategy, value => StrategyMetadataV2(value.strategy.id))
+      .transform
 
   def processingResponse(request: OfferProcessingRequestV2, result: Processing): OfferProcessingResponseV2 =
-    def output(inputs: Option[List[OfferInput]]): Option[List[OfferOutput]] =
-      inputs.map(_.map { input =>
-        val decision = result.decisions.get(input.offerId)
-        OfferOutput(input.offerId, input.maxTerm, input.maxTermType, decision.flatMap(_.status),
-          decision.flatMap(_.order), decision.flatMap(_.rejectReason), input.applicationId,
-          input.clientCommissionPercent, input.npv)
-      })
+    given Transformer[OfferInput, OfferOutput] = input =>
+      val decision = result.decisions.get(input.offerId)
+      input.into[OfferOutput]
+        .withFieldConst(_.status, decision.flatMap(_.status))
+        .withFieldConst(_.order, decision.flatMap(_.order))
+        .withFieldConst(_.rejectReason, decision.flatMap(_.rejectReason))
+        .transform
 
-    OfferProcessingResponseV2(output(request.bnplOffers), output(request.posOffers), output(request.rpkOffers),
-      output(request.brokerOffers), output(request.posBrokerOffers), output(request.creditCardOffers),
-      OfferStrategyMetadata(result.strategy.id))
+    request.into[OfferProcessingResponseV2]
+      .withFieldConst(_.strategy, OfferStrategyMetadata(result.strategy.id))
+      .withFieldConst(_.shoppingPosOffersMeta, None)
+      .transform
 
   private def toOffer(product: ProductType, input: OfferInput): Offer =
-    Offer(input.offerId, product, input.offerPid, input.maxTerm, input.maxTermType, input.applicationId,
-      input.clientCommissionPercent, input.npv, input.cutoffNpv, input.finInstitute,
-      input.tariffSettings,
-      input.firstPaymentPercent)
+    input.into[Offer]
+      .withFieldRenamed(_.offerId, _.id)
+      .withFieldRenamed(_.offerPid, _.pid)
+      .withFieldRenamed(_.clientCommissionPercent, _.commission)
+      .withFieldConst(_.product, product)
+      .transform
 
   private def buildContext(
       amount: Option[BigDecimal],

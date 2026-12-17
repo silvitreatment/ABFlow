@@ -5,6 +5,7 @@ import abflow.domain.*
 import doobie.*
 import doobie.implicits.*
 import doobie.postgres.implicits.*
+import io.scalaland.chimney.dsl.*
 import zio.*
 import zio.interop.catz.*
 
@@ -23,7 +24,9 @@ final class StrategyRepositoryImpl private (xa: Transactor[Task]) extends Strate
       sql: String
   ):
     def script: StrategyScript =
-      StrategyScript(ScriptType.valueOf(scriptType), file, createdAt, executionOrder, sql)
+      this.into[StrategyScript]
+        .withFieldComputed(_.kind, row => ScriptType.valueOf(row.scriptType))
+        .transform
 
   def load: IO[DatabaseFailure, StrategySnapshot] =
     sql"""

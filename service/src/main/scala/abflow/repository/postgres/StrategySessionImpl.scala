@@ -4,6 +4,7 @@ import abflow.domain.{OfferDecision, SelectedProduct, StrategyScript}
 import abflow.repository.{StrategyScriptError, StrategySession}
 import doobie.*
 import doobie.implicits.*
+import io.scalaland.chimney.dsl.*
 import zio.*
 import zio.interop.catz.*
 import zio.json.*
@@ -26,9 +27,7 @@ private[postgres] final class StrategySessionImpl(xa: Transactor[Task]) extends 
     query[ProductRow](script, maxRows).map(_.map(_.product))
 
   def processOffers(script: StrategyScript, maxRows: Int): Task[Vector[OfferDecision]] =
-    query[OfferRow](script, maxRows).map(_.map { row =>
-      OfferDecision(row.offer_id, row.status, row.order_position, row.reject_reason)
-    })
+    query[OfferRow](script, maxRows).map(_.map(_.decision))
 
   private def query[A: JsonDecoder](script: StrategyScript, maxRows: Int): Task[Vector[A]] =
     val readRows = for
@@ -91,13 +90,17 @@ private object StrategySessionImpl:
       else return false
     true
 
+  @jsonMemberNames(SnakeCase)
   private final case class DecisionRow(
-      offer_id: String,
+      offerId: String,
       status: Option[String],
-      order_position: Option[Int],
-      reject_reason: Option[String]
+      orderPosition: Option[Int],
+      rejectReason: Option[String]
   ) derives JsonEncoder
 
   private object DecisionRow:
     def from(decision: OfferDecision): DecisionRow =
-      DecisionRow(decision.offerId, decision.status.map(_.toString), decision.order, decision.rejectReason)
+      decision.into[DecisionRow]
+        .withFieldRenamed(_.order, _.orderPosition)
+        .withFieldComputed(_.status, _.status.map(_.toString))
+        .transform
