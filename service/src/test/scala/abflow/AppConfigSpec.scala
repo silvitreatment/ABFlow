@@ -34,6 +34,7 @@ object AppConfigSpec extends ZIOSpecDefault:
         config.shadow.workers == 3,
         config.database.registry.poolSize == 4,
         config.registry.refreshInterval == 2.minutes,
+        config.dco.testPercent == 0,
         !config.toString.contains("test-registry"),
         !config.toString.contains("test-runtime")
       )
@@ -43,5 +44,11 @@ object AppConfigSpec extends ZIOSpecDefault:
     },
     test("rejects a statement timeout at the socket timeout") {
       load("abflow.database.socket-timeout-seconds" -> "2").exit.map(result => assertTrue(result.isFailure))
+    },
+    test("requires a DCO experiment key for an enabled assignment and caps the percentage") {
+      for
+        missingKey <- load("abflow.dco.mock-test-percent" -> "50").exit
+        invalidPercent <- load("abflow.dco.mock-key" -> "experiment", "abflow.dco.mock-test-percent" -> "101").exit
+      yield assertTrue(missingKey.isFailure, invalidPercent.isFailure)
     }
   )

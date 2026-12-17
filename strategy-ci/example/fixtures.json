@@ -31,5 +31,31 @@
       "posOffers": [],
       "strategy": {"strategyId": "npv-cutoff"}
     }
+  },
+  {
+    "name": "Учитывает запрет комиссии из контекста и стабильно ранжирует офферы",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "npv-cutoff",
+      "ssoId": "fixture",
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [
+        {"offerId": "commission", "npv": 40, "clientCommissionPercent": 1.5},
+        {"offerId": "free-b", "npv": 20, "clientCommissionPercent": 0}
+      ],
+      "posOffers": [
+        {"offerId": "free-a", "npv": 20}
+      ]
+    },
+    "response": {
+      "bnplOffers": [
+        {"offerId": "commission", "npv": 40, "clientCommissionPercent": 1.5, "status": "REJ", "order": 3, "rejectReason": "CLIENT_COMMISSION_NOT_ALLOWED"},
+        {"offerId": "free-b", "npv": 20, "clientCommissionPercent": 0, "status": "AGR", "order": 2}
+      ],
+      "posOffers": [
+        {"offerId": "free-a", "npv": 20, "status": "AGR", "order": 1}
+      ],
+      "strategy": {"strategyId": "npv-cutoff"}
+    }
   }
 ]

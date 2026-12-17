@@ -1,8 +1,8 @@
 {
   "id": "npv-cutoff",
-  "version": 1,
+  "version": 2,
   "name": "Фильтрация по NPV",
-  "description": "Сравнивает NPV оффера с порогом",
+  "description": "Учитывает порог NPV и разрешение на комиссию, ранжирует одобренные офферы первыми",
   "dco_keys": [],
   "scripts": [
     {"script_type": "IS_APPLICABLE", "script_file": "is_applicable.sql"},

@@ -11,13 +11,15 @@ final case class AppConfig(
     decision: DecisionConfig,
     shadow: ShadowConfig,
     cutoff: CutoffConfig,
-    cleanup: CleanupConfig
+    cleanup: CleanupConfig,
+    dco: DcoConfig
 )
 
 object AppConfig:
   val descriptor: Config[AppConfig] =
     (HttpConfig.descriptor ++ DatabaseConfig.descriptor ++ RegistryConfig.descriptor ++
-      DecisionConfig.descriptor ++ ShadowConfig.descriptor ++ CutoffConfig.descriptor ++ CleanupConfig.descriptor)
+      DecisionConfig.descriptor ++ ShadowConfig.descriptor ++ CutoffConfig.descriptor ++ CleanupConfig.descriptor ++
+      DcoConfig.descriptor)
       .map(AppConfig.apply)
       .validate("database.runtime.statement-timeout-ms must be below database.socket-timeout-seconds") { config =>
         config.database.runtime.statementTimeoutMs < config.database.socketTimeoutSeconds.toLong * 1000
@@ -32,7 +34,7 @@ object AppConfig:
       }
       .nested("abflow")
 
-  def layer(environment: RuntimeEnvironment): ZLayer[Any, Throwable, HttpConfig & DatabaseConfig & RegistryConfig & DecisionConfig & ShadowConfig & CutoffConfig & CleanupConfig] =
+  def layer(environment: RuntimeEnvironment): ZLayer[Any, Throwable, HttpConfig & DatabaseConfig & RegistryConfig & DecisionConfig & ShadowConfig & CutoffConfig & CleanupConfig & DcoConfig] =
     ZLayer.fromZIOEnvironment {
       ZIO.attempt {
         val profile = ConfigFactory.parseResources(
@@ -45,6 +47,7 @@ object AppConfig:
           .resolve()
         TypesafeConfigProvider.fromTypesafeConfig(resolved)
       }.flatMap(_.load(descriptor)).map { config =>
-        ZEnvironment(config.http).add(config.database).add(config.registry).add(config.decision).add(config.shadow).add(config.cutoff).add(config.cleanup)
+        ZEnvironment(config.http).add(config.database).add(config.registry).add(config.decision)
+          .add(config.shadow).add(config.cutoff).add(config.cleanup).add(config.dco)
       }
     }
