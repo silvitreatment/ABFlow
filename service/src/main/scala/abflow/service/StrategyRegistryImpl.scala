@@ -6,6 +6,7 @@ import abflow.repository.StrategyRepository
 import zio.*
 
 final class StrategyRegistryImpl private (
+    repository: StrategyRepository,
     state: Ref[Option[(StrategySnapshot, Long)]],
     config: RegistryConfig
 ) extends StrategyRegistry:
@@ -17,16 +18,12 @@ final class StrategyRegistryImpl private (
         .orElseFail(StrategySnapshotUnavailable)
     yield fresh._1
 
+  private[abflow] def refresh: UIO[Unit] =
+    DatabaseResilience.bounded("Load published strategies", config.loadTimeout)(repository.load)
+      .zip(Clock.nanoTime)
+      .flatMap(latest => state.set(Some(latest)))
+      .catchAll(error => ZIO.logWarning(error.getMessage))
+
 object StrategyRegistryImpl:
-  val layer: ZLayer[StrategyRepository & RegistryConfig, Nothing, StrategyRegistry] =
-    ZLayer.scoped {
-      for
-        repository <- ZIO.service[StrategyRepository]
-        config <- ZIO.service[RegistryConfig]
-        state <- Ref.make(Option.empty[(StrategySnapshot, Long)])
-        refresh = DatabaseResilience.bounded("Load published strategies", config.loadTimeout)(repository.load).zip(Clock.nanoTime).flatMap(latest => state.set(Some(latest))).catchAll { error =>
-          ZIO.logWarning(error.getMessage)
-        }
-        _ <- refresh.repeat(Schedule.spaced(config.refreshInterval)).forkScoped
-      yield new StrategyRegistryImpl(state, config)
-    }
+  private[abflow] def make(repository: StrategyRepository, config: RegistryConfig): UIO[StrategyRegistryImpl] =
+    Ref.make(Option.empty[(StrategySnapshot, Long)]).map(new StrategyRegistryImpl(repository, _, config))

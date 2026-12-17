@@ -27,7 +27,6 @@ final class RuntimeTransactionImpl private (config: DatabaseConfig, permits: Sem
   def run[A](use: Transactor[Task] => Task[A]): Task[A] =
     permits.withPermit {
       ZIO.acquireReleaseWith(connect)(connection => ZIO.attemptBlocking(connection.close()).ignore) { connection =>
-        // Individual Doobie calls share this transaction until the whole workspace is finished.
         val transactor = Transactor.fromConnection[Task](connection, None).copy(strategy0 = Strategy.void)
         ZIO.attemptBlocking(connection.setAutoCommit(false)) *>
           ZIO.suspendSucceed(use(transactor)).ensuring(ZIO.attemptBlocking(connection.rollback()).ignore)

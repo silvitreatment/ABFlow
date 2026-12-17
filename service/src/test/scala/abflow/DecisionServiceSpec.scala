@@ -1,5 +1,6 @@
 package abflow
 
+import abflow.daemons.ShadowJobsDaemon
 import abflow.service.*
 import abflow.config.{DecisionConfig, ShadowConfig}
 import abflow.domain.*
@@ -49,7 +50,7 @@ object DecisionServiceSpec extends ZIOSpecDefault:
       ZLayer.succeed[CutoffService](new CutoffService:
         def resolve(context: RequestContext, offers: Vector[Offer]): UIO[Vector[Offer]] = ZIO.succeed(offers)
       ),
-      ShadowJobsImpl.layer,
+      ShadowJobsDaemon.layer,
       ZLayer.succeed(ShadowConfig(queueCapacity = 4, workers = 1)),
       ZLayer.succeed(DecisionConfig(5.seconds, maxOffers = 1000, maxProductRows = 1000))
     ).build.map(_.get[DecisionService])
