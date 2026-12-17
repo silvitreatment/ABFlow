@@ -6,6 +6,7 @@ const checks = [
   { key: 'metadata', title: 'Манифест' },
   { key: 'sql', title: 'SQL-файлы' },
   { key: 'fixtures', title: 'Сценарии API' },
+  { key: 'filters', title: 'Фильтры офферов' },
 ] as const;
 
 const schema = [
@@ -41,12 +42,12 @@ export function Inspector(props: {
             <div aria-live="polite">
               {props.results ? (
                 <ul className="check-list">
-                  {checks.map((check) => {
-                    const result = props.results?.find(({ key }) => key === check.key);
+                  {props.results.map((result) => {
+                    const check = checks.find(({ key }) => key === result.key);
                     return (
-                      <li key={check.key}>
-                        <strong>{check.title}</strong>
-                        <p>{result?.ok ? 'Пройдено' : result?.message}</p>
+                      <li key={result.key}>
+                        <strong>{check?.title}</strong>
+                        <p>{result.ok ? 'Пройдено' : result.message}</p>
                       </li>
                     );
                   })}

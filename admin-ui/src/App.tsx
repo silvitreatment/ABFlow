@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Inspector, type InspectorTab } from './Inspector';
+import { OfferFilterForm } from './OfferFilterForm';
 import { SqlEditor } from './SqlEditor';
 import { StrategyDialog } from './StrategyDialog';
 import {
@@ -188,6 +189,9 @@ export default function App() {
             <button type="button" onClick={exportForCi}>Экспорт для CI</button>
             <button type="button" onClick={() => setDialog('edit')}>Свойства</button>
           </div>
+          <OfferFilterForm key={strategy.id} filters={strategy.content.offerFilters ?? []}
+            onChange={(offerFilters) => edit(({ offerFilters: _, ...content }) =>
+              offerFilters.length ? { ...content, offerFilters } : content)} />
           <SqlEditor key={`${strategy.id}:${editorRevision}`} strategyId={strategy.id} activeFile={activeFile} value={strategy.content.files[activeFile]}
             onChange={(value) => edit((content) => ({ ...content, files: { ...content.files, [activeFile]: value } }))}
             onSelect={setActiveFile} notify={setMessage} />
