@@ -1,6 +1,7 @@
 package abflow.repository.postgres
 
 import abflow.domain.*
+import io.scalaland.chimney.dsl.*
 import zio.json.*
 
 private[postgres] object StrategyResultRows:
@@ -15,26 +16,29 @@ private[postgres] object StrategyResultRows:
   }
 
   final case class ApplicableRow(applicable: Boolean) derives JsonDecoder
-  final case class ProductRow(
-      product_type: ProductType,
-      tariff_id: Option[String],
-      term: Option[Int],
-      term_type: Option[TermType],
-      min_amount: Option[BigDecimal],
-      max_amount: Option[BigDecimal],
-      cutoff: Option[BigDecimal],
-      min_client_commission: Option[BigDecimal],
-      max_client_commission: Option[BigDecimal],
-      min_loan_interest_rate: Option[BigDecimal],
-      max_loan_interest_rate: Option[BigDecimal]
-  ) derives JsonDecoder:
-    def product: SelectedProduct =
-      SelectedProduct(product_type, tariff_id, term, term_type, min_amount, max_amount, cutoff,
-        min_client_commission, max_client_commission, min_loan_interest_rate, max_loan_interest_rate)
 
+  @jsonMemberNames(SnakeCase)
+  final case class ProductRow(
+      productType: ProductType,
+      tariffId: Option[String],
+      term: Option[Int],
+      termType: Option[TermType],
+      minAmount: Option[BigDecimal],
+      maxAmount: Option[BigDecimal],
+      cutoff: Option[BigDecimal],
+      minClientCommission: Option[BigDecimal],
+      maxClientCommission: Option[BigDecimal],
+      minLoanInterestRate: Option[BigDecimal],
+      maxLoanInterestRate: Option[BigDecimal]
+  ) derives JsonDecoder:
+    def product: SelectedProduct = this.transformInto[SelectedProduct]
+
+  @jsonMemberNames(SnakeCase)
   final case class OfferRow(
-      offer_id: String,
+      offerId: String,
       status: Option[OfferStatus],
-      order_position: Option[Int],
-      reject_reason: Option[String]
-  ) derives JsonDecoder
+      orderPosition: Option[Int],
+      rejectReason: Option[String]
+  ) derives JsonDecoder:
+    def decision: OfferDecision =
+      this.into[OfferDecision].withFieldRenamed(_.orderPosition, _.order).transform
