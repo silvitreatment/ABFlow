@@ -1,0 +1,158 @@
+[
+  {
+    "name": "Выбирает стратегию и сохраняет порядок запрошенных продуктов",
+    "endpoint": "product_selection",
+    "request": {
+      "amount": 1000,
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "productTypes": ["POS", "BNPL"]
+    },
+    "response": {
+      "products": [{"productType": "POS"}, {"productType": "BNPL"}],
+      "partner": {"pointId": "", "pointName": "", "isBnplMultiOffer": false},
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  },
+  {
+    "name": "Shopping исключён даже при запрете комиссии",
+    "endpoint": "product_selection",
+    "request": {
+      "amount": 1000,
+      "interface": {"name": "Shopping", "channel": "SHOPPING_POS", "ssoId": "fixture-test-1"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "productTypes": ["BNPL"]
+    },
+    "response": {
+      "products": [{"productType": "BNPL"}],
+      "partner": {"pointId": "", "pointName": "", "isBnplMultiOffer": false},
+      "strategy": {"strategyId": "fallback"}
+    }
+  },
+  {
+    "name": "Отсутствие флага комиссии не считается запретом",
+    "endpoint": "product_selection",
+    "request": {
+      "amount": 1000,
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "productTypes": ["BNPL"]
+    },
+    "response": {
+      "products": [{"productType": "BNPL"}],
+      "partner": {"pointId": "", "pointName": "", "isBnplMultiOffer": false},
+      "strategy": {"strategyId": "fallback"}
+    }
+  },
+  {
+    "name": "Control выбирает нулевую комиссию независимо от NPV выбранного оффера",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "random-rejection",
+      "ssoId": "fixture-control-2",
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [
+        {"offerId": "zero-b", "npv": -2, "clientCommissionPercent": 0},
+        {"offerId": "above", "npv": 20, "clientCommissionPercent": 2},
+        {"offerId": "zero-a", "npv": -3, "clientCommissionPercent": 0}
+      ],
+      "posOffers": [{"offerId": "pos"}]
+    },
+    "response": {
+      "bnplOffers": [
+        {"offerId": "zero-b", "npv": -2, "clientCommissionPercent": 0, "status": "REJ", "rejectReason": "Отказ: выбран оффер с нулевой комиссией"},
+        {"offerId": "above", "npv": 20, "clientCommissionPercent": 2, "status": "REJ", "rejectReason": "Отказ: выбран оффер с нулевой комиссией"},
+        {"offerId": "zero-a", "npv": -3, "clientCommissionPercent": 0, "status": "AGR"}
+      ],
+      "posOffers": [{"offerId": "pos"}],
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  },
+  {
+    "name": "Control отклоняет при NPV, равном Cutoff",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "random-rejection",
+      "ssoId": "fixture-control-2",
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [{"offerId": "equal", "npv": 12, "cutoffNpv": 12, "clientCommissionPercent": 0}]
+    },
+    "response": {
+      "bnplOffers": [
+        {"offerId": "equal", "npv": 12, "clientCommissionPercent": 0, "status": "REJ", "rejectReason": "Отказ: нет оффера с NPV выше порога"}
+      ],
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  },
+  {
+    "name": "Control отклоняет при отсутствии оффера с нулевой комиссией",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "random-rejection",
+      "ssoId": "fixture-control-2",
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [{"offerId": "unknown-fee", "npv": 20}]
+    },
+    "response": {
+      "bnplOffers": [
+        {"offerId": "unknown-fee", "npv": 20, "status": "REJ", "rejectReason": "Отказ: нет оффера с нулевой комиссией"}
+      ],
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  },
+  {
+    "name": "Test отклоняет все BNPL даже при NPV выше порога и нулевой комиссии",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "random-rejection",
+      "ssoId": "fixture-test-1",
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [
+        {"offerId": "passing", "npv": 20, "clientCommissionPercent": 0},
+        {"offerId": "other-bnpl"}
+      ],
+      "posOffers": [{"offerId": "pos"}]
+    },
+    "response": {
+      "bnplOffers": [
+        {"offerId": "passing", "npv": 20, "clientCommissionPercent": 0, "status": "REJ", "rejectReason": "Отказ: тестовая группа рандомного отказа"},
+        {"offerId": "other-bnpl", "status": "REJ", "rejectReason": "Отказ: тестовая группа рандомного отказа"}
+      ],
+      "posOffers": [{"offerId": "pos"}],
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  },
+  {
+    "name": "Прямой вызов обработки Shopping не меняет офферы даже в Test",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "random-rejection",
+      "ssoId": "fixture-test-1",
+      "interface": {"name": "Shopping", "channel": "SHOPPING_POS", "ssoId": "fixture-test-1"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [{"offerId": "shopping", "npv": 20, "clientCommissionPercent": 0}]
+    },
+    "response": {
+      "bnplOffers": [{"offerId": "shopping", "npv": 20, "clientCommissionPercent": 0}],
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  },
+  {
+    "name": "При отсутствии результата DCO используется Control",
+    "endpoint": "offer_processing",
+    "request": {
+      "strategyId": "random-rejection",
+      "ssoId": "",
+      "interface": {"name": "Dolyame", "channel": "Online"},
+      "additionalFields": {"allow_client_commission": "false"},
+      "bnplOffers": [{"offerId": "zero", "npv": 20, "clientCommissionPercent": 0}]
+    },
+    "response": {
+      "bnplOffers": [{"offerId": "zero", "npv": 20, "clientCommissionPercent": 0, "status": "AGR"}],
+      "strategy": {"strategyId": "random-rejection"}
+    }
+  }
+]
