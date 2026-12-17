@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
+import { offerFilterSql, type OfferFilter } from './offerFilters';
 import npvManifest from '../../strategy-ci/example/strategy.json';
 import npvApplicable from '../../strategy-ci/example/is_applicable.sql?raw';
 import npvSelection from '../../strategy-ci/example/product_selection.sql?raw';
@@ -13,7 +14,12 @@ export const files = [
 ] as const;
 
 export type FileKey = (typeof files)[number]['key'];
-export type Content = { name: string; description: string; files: Record<FileKey, string> };
+export type Content = {
+  name: string;
+  description: string;
+  files: Record<FileKey, string>;
+  offerFilters?: OfferFilter[];
+};
 export type Version = { number: number; savedAt: string; content: Content };
 export type Mode = 'enabled' | 'shadow' | 'disabled' | 'draft';
 export type Strategy = { id: string; mode: Mode; content: Content; versions: Version[] };
@@ -68,7 +74,7 @@ export const changed = (strategy: Strategy) =>
 export const versionNumber = (strategy: Strategy) =>
   (strategy.versions[0]?.number ?? 0) + Number(changed(strategy));
 
-export type CheckResult = { key: 'metadata' | 'sql' | 'fixtures'; ok: boolean; message: string };
+export type CheckResult = { key: 'metadata' | 'sql' | 'fixtures' | 'filters'; ok: boolean; message: string };
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -103,28 +109,44 @@ export function validate(strategy: Strategy): CheckResult[] {
   const missing = files.filter(({ key }) => key !== 'FIXTURES'
     && (!strategy.content.files[key].trim() || strToU8(strategy.content.files[key]).length > 256 * 1024));
   const fixturesError = checkFixtures(strategy.content.files.FIXTURES, strategy.id);
-  return [
+  const results: CheckResult[] = [
     { key: 'metadata', ok: metadataOk, message: metadataOk ? 'ID и название заполнены.' : 'Проверьте ID и название.' },
     { key: 'sql', ok: missing.length === 0,
       message: missing.length ? 'Проверьте содержимое и размер SQL-файлов.' : 'Три файла заполнены, каждый до 256 КБ.' },
     { key: 'fixtures', ok: !fixturesError, message: fixturesError ?? 'В JSON представлены обе ручки.' },
   ];
+  if (strategy.content.offerFilters?.length) {
+    try {
+      const filterSql = offerFilterSql(strategy.content.offerFilters);
+      const ok = strToU8(filterSql).length <= 256 * 1024;
+      results.push({ key: 'filters', ok, message: ok ? 'Условия заполнены.' : 'Сократите количество условий.' });
+    } catch (error) {
+      results.push({ key: 'filters', ok: false, message: error instanceof Error ? error.message : 'Проверьте условия.' });
+    }
+  }
+  return results;
 }
 
 export function downloadStrategy(strategy: Strategy): void {
   const version = versionNumber(strategy);
   const scripts = files.filter(({ key }) => key !== 'FIXTURES');
+  const filters = offerFilterSql(strategy.content.offerFilters ?? []);
+  const filtersFile = 'offer_filters.sql';
   const manifest = {
     id: strategy.id,
     version,
     name: strategy.content.name.trim(),
     description: strategy.content.description.trim() || undefined,
     dco_keys: [],
-    scripts: scripts.map(({ key, file }) => ({ script_type: key, script_file: file })),
+    scripts: [
+      ...scripts.map(({ key, file }) => ({ script_type: key, script_file: file })),
+      ...(filters ? [{ script_type: 'OFFER_PROCESSING', script_file: filtersFile, execution_order: 1 }] : []),
+    ],
   };
   const archive = zipSync({
     'strategy.json': strToU8(JSON.stringify(manifest, null, 2) + '\n'),
     ...Object.fromEntries(files.map(({ key, file }) => [file, strToU8(strategy.content.files[key])])),
+    ...(filters ? { [filtersFile]: strToU8(filters) } : {}),
   });
   const url = URL.createObjectURL(new Blob([new Uint8Array(archive)], { type: 'application/zip' }));
   const link = document.createElement('a');
