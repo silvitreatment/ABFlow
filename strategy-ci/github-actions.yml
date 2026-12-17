@@ -27,6 +27,8 @@ jobs:
       - name: Start disposable PostgreSQL and ABFlow
         env:
           ABFLOW_REFRESH_SECONDS: 1
+          ABFLOW_DCO_MOCK_KEY: ${{ vars.ABFLOW_DCO_MOCK_KEY }}
+          ABFLOW_DCO_MOCK_TEST_PERCENT: ${{ vars.ABFLOW_DCO_MOCK_TEST_PERCENT || '0' }}
         run: docker compose -f abflow/compose.yaml up --build --wait --wait-timeout 60
       - name: Install PostgreSQL client for Python
         run: |

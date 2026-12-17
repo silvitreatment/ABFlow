@@ -1,7 +1,7 @@
 package abflow
 
 import abflow.service.*
-import abflow.config.{DecisionConfig, ShadowConfig}
+import abflow.config.{DcoConfig, DecisionConfig, ShadowConfig}
 import abflow.domain.*
 import abflow.repository.{StrategyExecutionRepository, StrategySession}
 import zio.*
@@ -46,6 +46,7 @@ object DecisionServiceSpec extends ZIOSpecDefault:
       ZLayer.succeed[StrategyRegistry](registry),
       ZLayer.succeed[StrategyExecutionRepository](executor),
       DcoStubImpl.layer,
+      ZLayer.succeed(DcoConfig("", 0)),
       ZLayer.succeed[CutoffService](new CutoffService:
         def resolve(context: RequestContext, offers: Vector[Offer]): UIO[Vector[Offer]] = ZIO.succeed(offers)
       ),

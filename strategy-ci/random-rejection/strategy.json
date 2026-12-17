@@ -1,0 +1,32 @@
+{
+  "id": "random-rejection",
+  "version": 1,
+  "name": "Тест рандомного отказа BNPL",
+  "description": "A/B-тест влияния отказа в BNPL на конверсию в POS.",
+  "dco_keys": ["octopus/random_reject_new"],
+  "scripts": [
+    {
+      "script_type": "IS_APPLICABLE",
+      "script_file": "is_applicable.sql",
+      "description": "Известный интерфейс кроме Shopping, клиентская комиссия явно запрещена."
+    },
+    {
+      "script_type": "PRODUCT_SELECTION",
+      "script_file": "product_selection.sql",
+      "description": "Передаёт запрошенные продукты в исходном порядке."
+    },
+    {
+      "script_type": "OFFER_PROCESSING",
+      "script_file": "offer_processing_control.sql",
+      "execution_order": 1,
+      "description": "Control по умолчанию. Выбирает оффер с нулевой комиссией, если любой BNPL проходит NPV-порог."
+    },
+    {
+      "script_type": "OFFER_PROCESSING",
+      "script_file": "offer_processing_test.sql",
+      "execution_order": 1,
+      "dco": [{"dco_key": "octopus/random_reject_new", "dco_value": "test"}],
+      "description": "Test. Отклоняет все BNPL."
+    }
+  ]
+}
