@@ -5,6 +5,7 @@ import cats.syntax.all.*
 import doobie.*
 import doobie.implicits.*
 import doobie.postgres.implicits.*
+import io.scalaland.chimney.dsl.*
 import zio.json.*
 
 private[postgres] object StrategyRequestSql:
@@ -47,23 +48,28 @@ private[postgres] object StrategyRequestSql:
 
   private given JsonEncoder[TariffSettings] = DeriveJsonEncoder.gen[TariffSettings]
 
+  @jsonMemberNames(SnakeCase)
   private final case class OfferRow(
-      offer_id: String,
-      product_type: String,
-      offer_pid: Option[String],
-      max_term: Option[Int],
-      max_term_type: Option[String],
-      application_id: Option[String],
-      client_commission_percent: Option[BigDecimal],
+      offerId: String,
+      productType: String,
+      offerPid: Option[String],
+      maxTerm: Option[Int],
+      maxTermType: Option[String],
+      applicationId: Option[String],
+      clientCommissionPercent: Option[BigDecimal],
       npv: Option[BigDecimal],
-      cutoff_npv: Option[BigDecimal],
-      fin_institute: Option[String],
-      tariff_settings: Option[TariffSettings],
-      first_payment_percent: Option[Int]
+      cutoffNpv: Option[BigDecimal],
+      finInstitute: Option[String],
+      tariffSettings: Option[TariffSettings],
+      firstPaymentPercent: Option[Int]
   ) derives JsonEncoder
 
   private object OfferRow:
     def from(offer: Offer): OfferRow =
-      OfferRow(offer.id, offer.product.sqlName, offer.pid, offer.maxTerm, offer.maxTermType.map(_.toString),
-        offer.applicationId, offer.commission, offer.npv, offer.cutoffNpv, offer.finInstitute,
-        offer.tariffSettings, offer.firstPaymentPercent)
+      offer.into[OfferRow]
+        .withFieldRenamed(_.id, _.offerId)
+        .withFieldRenamed(_.pid, _.offerPid)
+        .withFieldRenamed(_.commission, _.clientCommissionPercent)
+        .withFieldComputed(_.productType, _.product.sqlName)
+        .withFieldComputed(_.maxTermType, _.maxTermType.map(_.toString))
+        .transform

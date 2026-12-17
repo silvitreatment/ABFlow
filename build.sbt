@@ -31,6 +31,7 @@ lazy val service = project.in(file("service")).dependsOn(db).settings(
   exportJars := true,
   Compile / mainClass := Some("abflow.Main"),
   libraryDependencies ++= Seq(
+    "io.scalaland" %% "chimney" % "1.11.0",
     "dev.zio" %% "zio" % zioVersion,
     "dev.zio" %% "zio-config-typesafe" % "4.0.6",
     "com.softwaremill.sttp.tapir" %% "tapir-zio-http-server" % tapirVersion,
