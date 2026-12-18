@@ -2,7 +2,7 @@
 
 В отдельном репозитории стратегии хранятся как манифест `strategy.json`, SQL-файлы и `fixtures.json`. За основу можно взять [example](example/). Для каждой новой версии увеличивайте `version`.
 
-Шаблон [github-actions.yml](github-actions.yml) можно скопировать в `.github/workflows/validate-and-publish.yml` репозитория стратегий. Задайте `ABFLOW_REPOSITORY` и `ABFLOW_REF` в Variables. Для приватного ABFlow понадобится `ABFLOW_READ_TOKEN` с доступом на чтение. В окружении `strategy-production` задайте секрет `ABFLOW_PUBLISH_DSN` для роли `abflow_publisher` и настройте доступ исполнителя CI к PostgreSQL. В примере публикация запускается после проверки ветки `main`.
+Шаблон [github-actions.yml](github-actions.yml) можно скопировать в `.github/workflows/publish.yml` репозитория стратегий или использовать для замены существующего workflow публикации. Задайте `ABFLOW_REPOSITORY` и `ABFLOW_REF` в Variables. Для приватного ABFlow понадобится `ABFLOW_READ_TOKEN` с доступом на чтение. В окружении `strategy-production` задайте секрет `ABFLOW_PUBLISH_DSN` для роли `abflow_publisher` и настройте доступ исполнителя CI к PostgreSQL. Workflow собирает bundle и публикует его при обновлении `main`. Проверки перед экспортом выполняются в [браузерном редакторе](../admin-ui/README.md).
 
 ## Локальная проверка
 
@@ -60,4 +60,4 @@ python strategy-ci/strategy.py verify strategy-ci/random-rejection/fixtures.json
 
 Для `check-sql` и `publish` используйте локальные DSN из примера выше. Мок вычисляет стабильную группу по ключу эксперимента и `ssoId` и отдаёт её через `dco_results`. При доле 50% `fixture-test-1` попадает в Test, а `fixture-control-2` в Control. При выключенном моке, отсутствующем результате DCO или значении, отличном от `test`, исполняется Control.
 
-Для проверки в GitHub Actions задайте одноимённые Variables `ABFLOW_DCO_MOCK_KEY` и `ABFLOW_DCO_MOCK_TEST_PERCENT`. Они применяются только при запуске одноразового стенда в задании `verify`. Режим стратегии задаётся отдельно в реестре каждой БД. Публикация новой стратегии создаёт её в режиме `disabled`.
+Режим стратегии задаётся отдельно в реестре каждой БД. Публикация новой стратегии создаёт её в режиме `disabled`.
