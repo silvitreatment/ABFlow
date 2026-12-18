@@ -57,7 +57,7 @@ async function checkScripts(scripts: SqlCheck[]) {
           const { fields } = await tx.query('FETCH FORWARD 0 FROM validation_cursor');
           const output = fields.find(({ name }) => name === script.column);
           if (!output) throw new Error(`Добавьте столбец ${script.column} в результат запроса.`);
-          if (script.booleanColumn && output.dataTypeID !== 16) {
+          if (script.key === 'IS_APPLICABLE' && output.dataTypeID !== 16) {
             throw new Error(`Столбец ${script.column} должен иметь тип BOOLEAN.`);
           }
         });

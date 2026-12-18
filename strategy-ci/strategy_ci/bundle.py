@@ -14,16 +14,24 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def validate_identity(strategy):
+    sid, version = strategy.get("id"), strategy.get("version")
+    require(isinstance(sid, str) and sid != "fallback" and re.fullmatch(r"[A-Za-z0-9._-]{1,100}", sid),
+            "id must contain 1–100 ASCII letters, digits, dots, underscores or hyphens and cannot equal fallback")
+    require(type(version) is int and 0 < version <= 2147483647, "version must be a positive int32")
+
+
+def require_enabled_scripts(scripts):
+    require(isinstance(scripts, list) and {s["script_type"] for s in scripts if s.get("enabled", True)} == SCRIPT_TYPES,
+            "Each strategy needs all three enabled script types")
+
+
 def bundle(manifest):
     definition = read_json(manifest)
     allowed_fields = {"id", "version", "name", "description", "dco_keys", "scripts"}
     require(isinstance(definition, dict) and definition.keys() <= allowed_fields,
             "Unexpected manifest fields")
-    sid = definition.get("id")
-    require(isinstance(sid, str) and sid != "fallback" and re.fullmatch(r"[A-Za-z0-9._-]{1,100}", sid),
-            "id must contain 1–100 ASCII letters, digits, dots, underscores or hyphens and cannot equal fallback")
-    version = definition.get("version")
-    require(type(version) is int and 0 < version <= 2147483647, "version must be a positive int32")
+    validate_identity(definition)
     name = definition.get("name")
     require(isinstance(name, str) and 0 < len(name.strip()) <= 200 and len(name) <= 200, "Invalid strategy name")
     require(definition.get("description") is None or isinstance(definition["description"], str),
@@ -36,7 +44,6 @@ def bundle(manifest):
     scripts = definition.get("scripts")
     require(isinstance(scripts, list) and scripts, "scripts must be a nonempty array")
     files = set()
-    enabled_types = set()
     compiled = []
     for script in scripts:
         script_fields = {"script_type", "script_file", "description", "dco", "execution_order", "enabled"}
@@ -66,9 +73,7 @@ def bundle(manifest):
                 isinstance(condition, dict) and set(condition) == {"dco_key", "dco_value"}
                 and condition["dco_key"] in keys for condition in conditions
             )), f"{filename}: invalid DCO conditions")
-        if enabled:
-            enabled_types.add(kind)
         compiled.append({**script, "script_file": relative.as_posix(), "script_sql": text,
                          "execution_order": order, "enabled": enabled})
-    require(enabled_types == SCRIPT_TYPES, "Each strategy needs all three enabled script types")
+    require_enabled_scripts(compiled)
     return {**definition, "dco_keys": keys, "scripts": compiled}

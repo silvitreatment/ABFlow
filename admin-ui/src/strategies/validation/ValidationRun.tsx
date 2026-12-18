@@ -18,14 +18,19 @@ export function ValidationRun(props: {
   jobs: Job[];
   running: boolean;
   passed: boolean;
+  saving: boolean;
+  published: boolean;
+  publicationError: string;
   onBack: () => void;
   onRun: () => void;
   onCancel: () => void;
   onExport: () => void;
+  onPublish: (token: string) => Promise<void>;
   onOpenFile: (file: FileKey) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<JobKey>();
+  const [token, setToken] = useState('');
   const job = props.jobs.find(({ key }) => key === selected)
     ?? props.jobs.find(({ status }) => status === 'failed')
     ?? props.jobs.find(({ status }) => status === 'running')
@@ -45,7 +50,7 @@ export function ValidationRun(props: {
 
   return (
     <main className="validation-run" id="validation-run" tabIndex={-1}>
-      <button type="button" onClick={props.onBack}>К редактору</button>
+      <button type="button" onClick={props.onBack} disabled={props.saving}>К редактору</button>
       <div className="run-heading">
         <h1 ref={heading} tabIndex={-1}>Проверки стратегии</h1>
         <p>{props.strategyName} · v{props.version}</p>
@@ -55,10 +60,19 @@ export function ValidationRun(props: {
         <div className="run-actions">
           {props.running
             ? <button type="button" onClick={props.onCancel}>Отменить</button>
-            : <button type="button" onClick={() => { setSelected(undefined); props.onRun(); }}>Запустить снова</button>}
-          <button type="button" className="primary" onClick={props.onExport} disabled={!props.passed}>Экспорт для CI</button>
+            : <button type="button" onClick={() => { setSelected(undefined); props.onRun(); }} disabled={props.saving}>Запустить снова</button>}
+          <button type="button" onClick={props.onExport} disabled={!props.passed || props.saving}>Экспорт для CI</button>
+          {props.passed && !props.published && <input type="password" aria-label="Ключ публикации"
+            placeholder="Ключ публикации" autoComplete="off" value={token}
+            onChange={(event) => setToken(event.target.value)} disabled={props.saving} />}
+          <button type="button" className="primary"
+            disabled={!props.passed || props.saving || props.published || !token.trim()}
+            onClick={() => void props.onPublish(token.trim())}>
+            {props.saving ? 'Сохранение…' : props.published ? 'Сохранено в БД' : 'Сохранить в БД'}
+          </button>
         </div>
       </div>
+      {props.publicationError && <p role="alert">{props.publicationError}</p>}
       <div className="run-layout">
         <section className="run-jobs" aria-labelledby="jobs-heading">
           <h2 id="jobs-heading">Задачи</h2>
@@ -77,7 +91,7 @@ export function ValidationRun(props: {
           <section className="run-output" aria-labelledby="output-heading">
             <div className="job-heading">
               <h2 id="output-heading">{job.title}</h2>
-              {file && <button type="button" onClick={() => props.onOpenFile(file)}>Открыть файл</button>}
+              {file && <button type="button" onClick={() => props.onOpenFile(file)} disabled={props.saving}>Открыть файл</button>}
             </div>
             <pre className="job-log">{job.message ?? statusText[job.status]}</pre>
           </section>

@@ -25,5 +25,6 @@ DROP FUNCTION IF EXISTS partner_settings.cutoff_defaults();
 DROP FUNCTION registry.publish_strategy(JSONB);
 
 \ir migrations/018_request_id_isolation.sql
+\ir migrations/019_strategy_editor_data.sql
 
 COMMIT;

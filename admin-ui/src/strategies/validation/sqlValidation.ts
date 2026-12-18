@@ -2,7 +2,7 @@ import type { FileKey } from '../model';
 import type { JobUpdate } from './jobs';
 
 export type SqlCheckKey = Exclude<FileKey, 'FIXTURES'> | 'filters';
-export type SqlCheck = { key: SqlCheckKey; source: string; column: string; booleanColumn?: boolean };
+export type SqlCheck = { key: SqlCheckKey; source: string; column: string };
 export type SqlValidationResponse =
   | { type: 'progress'; update: JobUpdate }
   | { type: 'complete' }

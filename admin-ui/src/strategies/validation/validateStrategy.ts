@@ -1,15 +1,8 @@
 import { strToU8 } from 'fflate';
 import { offerFilterSql } from '../filters/offerFilters';
-import { files, validId, type Strategy } from '../model';
+import { filtersFile, sqlFiles, validId, type Strategy } from '../model';
 import type { JobKey, JobUpdate } from './jobs';
 import { validateSql, type SqlCheck, type SqlCheckKey } from './sqlValidation';
-
-const outputColumns = {
-  IS_APPLICABLE: 'applicable',
-  PRODUCT_SELECTION: 'product_type',
-  OFFER_PROCESSING: 'offer_id',
-  filters: 'offer_id',
-} satisfies Record<SqlCheckKey, string>;
 
 const endpoints = ['product_selection', 'offer_processing'] as const;
 
@@ -60,23 +53,23 @@ export async function validate(strategy: Strategy, signal: AbortSignal, update: 
     checkFixtures(strategy.content.files.FIXTURES, strategy.id));
 
   const scripts: SqlCheck[] = [];
-  function addScript(key: SqlCheckKey, readSource: () => string) {
-    try {
-      const source = readSource();
-      if (!source.trim() || strToU8(source).length > 256 * 1024) {
-        throw new Error('SQL должен быть непустым и занимать до 256 КБ.');
-      }
-      scripts.push({ key, source, column: outputColumns[key], booleanColumn: key === 'IS_APPLICABLE' });
-    } catch (error) {
-      update({ key, status: 'failed', message: error instanceof Error ? error.message : 'Проверьте SQL.' });
-    }
+  function addScript(key: SqlCheckKey, source: string, column: string) {
+    if (!source.trim() || strToU8(source).length > 256 * 1024) {
+      update({ key, status: 'failed', message: 'SQL должен быть непустым и занимать до 256 КБ.' });
+    } else scripts.push({ key, source, column });
   }
 
-  for (const { key } of files) {
-    if (key !== 'FIXTURES') addScript(key, () => strategy.content.files[key]);
+  for (const { key, resultColumn } of sqlFiles) {
+    addScript(key, strategy.content.files[key], resultColumn);
   }
   const filters = strategy.content.offerFilters;
-  if (filters?.length) addScript('filters', () => offerFilterSql(filters));
+  if (filters?.length) {
+    try {
+      addScript('filters', offerFilterSql(filters), filtersFile.resultColumn);
+    } catch (error) {
+      update({ key: 'filters', status: 'failed', message: error instanceof Error ? error.message : 'Проверьте SQL.' });
+    }
+  }
 
   if (scripts.length) {
     update({ key: 'engine', status: 'running' });

@@ -7,9 +7,11 @@ import abflow.db.{RegistryTransactor, RuntimeTransactionImpl}
 import abflow.dco.DcoStubImpl
 import abflow.decision.DecisionServiceImpl
 import abflow.decision.shadow.ShadowJobsDaemon
-import abflow.http.HttpServer
+import abflow.demo.DemoTrafficRepository
+import abflow.http.HttpConfig
+import abflow.http.admin.{DemoTrafficEndpoint, StrategyPublicationEndpoint}
 import abflow.http.v2.DecisionEndpoints
-import abflow.strategy.execution.cleanup.{RequestCleanup, RequestCleanupDaemon}
+import abflow.strategy.execution.cleanup.RequestCleanupDaemon
 import abflow.strategy.execution.cleanup.postgres.RequestCleanupRepositoryImpl
 import abflow.strategy.execution.postgres.StrategyExecutionRepositoryImpl
 import abflow.strategy.registry.StrategyRefreshDaemon
@@ -29,7 +31,16 @@ object Main extends ZIOAppDefault:
     yield ()
 
   private def serve(profile: RuntimeEnvironment) =
-    (ZIO.service[RequestCleanup] *> ZIO.serviceWithZIO[DecisionEndpoints](endpoints => Server.serve(endpoints.routes)))
+    ZIO.scoped {
+      for
+        _ <- RequestCleanupDaemon.run.forkScoped
+        decisions <- ZIO.service[DecisionEndpoints]
+        publication <- ZIO.service[StrategyPublicationEndpoint]
+        demo <- ZIO.service[DemoTrafficEndpoint]
+        routes = decisions.routes ++ publication.routes
+        _ <- Server.serve(if profile == RuntimeEnvironment.Dev then routes ++ demo.routes else routes)
+      yield ()
+    }
       .provide(
         AppConfig.layer(profile),
         RegistryTransactor.layer,
@@ -40,11 +51,13 @@ object Main extends ZIOAppDefault:
         RequestCleanupRepositoryImpl.layer,
         StrategyRefreshDaemon.layer,
         CutoffServiceImpl.layer,
-        RequestCleanupDaemon.layer,
         DcoStubImpl.layer,
         ShadowJobsDaemon.layer,
         DecisionServiceImpl.layer,
         DecisionEndpoints.layer,
-        HttpServer.configLayer,
+        StrategyPublicationEndpoint.layer,
+        DemoTrafficRepository.layer,
+        DemoTrafficEndpoint.layer,
+        HttpConfig.serverLayer,
         Server.live
       )

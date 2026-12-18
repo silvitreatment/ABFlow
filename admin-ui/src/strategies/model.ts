@@ -1,12 +1,14 @@
 import type { OfferFilter } from './filters/offerFilters';
 
-export const files = [
-  { key: 'IS_APPLICABLE', file: 'is_applicable.sql' },
-  { key: 'PRODUCT_SELECTION', file: 'product_selection.sql' },
-  { key: 'OFFER_PROCESSING', file: 'offer_processing.sql' },
-  { key: 'FIXTURES', file: 'fixtures.json' },
+export const sqlFiles = [
+  { key: 'IS_APPLICABLE', file: 'is_applicable.sql', resultColumn: 'applicable' },
+  { key: 'PRODUCT_SELECTION', file: 'product_selection.sql', resultColumn: 'product_type' },
+  { key: 'OFFER_PROCESSING', file: 'offer_processing.sql', resultColumn: 'offer_id' },
 ] as const;
 
+export const fixturesFile = { key: 'FIXTURES', file: 'fixtures.json' } as const;
+export const filtersFile = { file: 'offer_filters.sql', resultColumn: 'offer_id' } as const;
+export const files = [...sqlFiles, fixturesFile] as const;
 export type FileKey = (typeof files)[number]['key'];
 export type Content = {
   name: string;
@@ -14,7 +16,7 @@ export type Content = {
   files: Record<FileKey, string>;
   offerFilters?: OfferFilter[];
 };
-export type Version = { number: number; savedAt: string; content: Content };
+export type Version = { number: number; savedAt: string; content: Content; published?: boolean };
 export type Mode = 'enabled' | 'shadow' | 'disabled' | 'draft';
 export type Strategy = { id: string; mode: Mode; content: Content; versions: Version[] };
 

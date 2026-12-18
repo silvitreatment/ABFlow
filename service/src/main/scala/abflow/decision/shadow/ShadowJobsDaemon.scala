@@ -9,7 +9,8 @@ object ShadowJobsDaemon:
         config <- ZIO.service[ShadowConfig]
         queue <- ZIO.acquireRelease(Queue.dropping[UIO[Unit]](config.queueCapacity))(_.shutdown)
         _ <- ZIO.foreachDiscard(1 to config.workers) { _ =>
-          queue.take.flatMap(identity).repeat(Schedule.forever).forkScoped
+          queue.take.flatten.forever.forkScoped
         }
-      yield new ShadowJobsImpl(queue)
+      yield (job: UIO[Unit]) =>
+        queue.offer(job).flatMap(accepted => ZIO.logWarning("Shadow strategy queue is full").unless(accepted)).unit
     }

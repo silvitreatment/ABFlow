@@ -3,12 +3,14 @@ import { SqlEditor } from '../strategies/editor/SqlEditor';
 import { downloadStrategy } from '../strategies/export';
 import { OfferFilterForm } from '../strategies/filters/OfferFilterForm';
 import { changed, newStrategy, versionNumber, type Content, type FileKey, type Strategy, type Version } from '../strategies/model';
+import { publishStrategy } from '../strategies/publication';
 import { readStrategies, writeStrategies } from '../strategies/storage';
 import { StrategyDialog } from '../strategies/StrategyDialog';
 import { StrategyInspector, type InspectorTab } from '../strategies/StrategyInspector';
 import { StrategyList } from '../strategies/StrategyList';
 import { useValidationRun } from '../strategies/validation/useValidationRun';
 import { ValidationRun } from '../strategies/validation/ValidationRun';
+import { DemoTraffic } from '../traffic/DemoTraffic';
 
 export default function App() {
   const [strategies, setStrategies] = useState(readStrategies);
@@ -20,6 +22,9 @@ export default function App() {
   const [listOpen, setListOpen] = useState(false);
   const [dialog, setDialog] = useState<'new' | 'edit'>();
   const [showValidation, setShowValidation] = useState(false);
+  const [showTraffic, setShowTraffic] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [publicationError, setPublicationError] = useState('');
   const validation = useValidationRun();
   const [message, setMessage] = useState('');
   const [storageFailed, setStorageFailed] = useState(false);
@@ -28,6 +33,7 @@ export default function App() {
   const strategy = strategies.find(({ id }) => id === selectedId) ?? strategies[0];
   const isDirty = changed(strategy);
   const version = versionNumber(strategy);
+  const published = !isDirty && strategy.versions[0]?.published === true;
 
   useEffect(() => {
     try {
@@ -46,7 +52,7 @@ export default function App() {
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if (!showValidation && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (!showValidation && !showTraffic && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setListOpen(true);
         window.requestAnimationFrame(() => search.current?.focus());
@@ -54,7 +60,7 @@ export default function App() {
     };
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [showValidation]);
+  }, [showValidation, showTraffic]);
 
   function select(entry: Strategy) {
     setSelectedId(entry.id);
@@ -79,6 +85,7 @@ export default function App() {
 
   function openChecks() {
     setMessage('');
+    setPublicationError('');
     setShowValidation(true);
     if (!validation.jobs.length) void validation.start(strategy);
   }
@@ -102,6 +109,26 @@ export default function App() {
     }
   }
 
+  async function publish(token: string) {
+    if (!validation.passed || published || saving) return;
+    setSaving(true);
+    setPublicationError('');
+    try {
+      const number = await publishStrategy(strategy, token);
+      const snapshot: Version = {
+        number, savedAt: new Date().toISOString(), content: strategy.content, published: true,
+      };
+      setStrategies((previous) => previous.map((entry) => entry.id === strategy.id
+        ? { ...entry, versions: [snapshot, ...entry.versions.filter((item) => item.number !== number)] }
+        : entry));
+      setMessage(`Версия ${number} сохранена в БД`);
+    } catch (error) {
+      setPublicationError(error instanceof Error ? error.message : 'Не удалось сохранить стратегию в БД.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function restore(snapshot: Version) {
     if (isDirty && !window.confirm('Заменить текущий черновик содержимым сохранённой версии?')) return;
     edit(() => snapshot.content);
@@ -122,10 +149,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <a className="skip-link" href={showValidation ? '#validation-run' : '#strategy-editor'}>
-        {showValidation ? 'Перейти к проверкам' : 'Перейти к редактору'}
+      <a className="skip-link" href={showTraffic ? '#demo-traffic' : showValidation ? '#validation-run' : '#strategy-editor'}>
+        {showTraffic ? 'Перейти к трафику' : showValidation ? 'Перейти к проверкам' : 'Перейти к редактору'}
       </a>
-      <div hidden={showValidation}>
+      <div hidden={showValidation || showTraffic}>
         <header className={storageFailed ? 'topbar with-alert' : 'topbar'}>
           <button type="button" className="list-toggle" aria-expanded={listOpen} aria-controls="strategy-list"
             onClick={() => setListOpen((open) => !open)}>Стратегии</button>
@@ -140,9 +167,10 @@ export default function App() {
               <span className="version">v{version}{isDirty ? ' · Черновик' : ''}</span>
             </div>
             <div className="toolbar">
-              <button type="button" className="primary" onClick={saveVersion} disabled={!isDirty || validation.running}>Сохранить</button>
+              <button type="button" onClick={saveVersion} disabled={!isDirty || validation.running}>Сохранить локально</button>
               <button type="button" id="open-validation" onClick={openChecks}>Проверки</button>
               <button type="button" onClick={() => setDialog('edit')}>Свойства</button>
+              <button type="button" id="open-traffic" onClick={() => setShowTraffic(true)}>Демо-трафик</button>
             </div>
             <OfferFilterForm key={strategy.id} filters={strategy.content.offerFilters ?? []}
               onChange={(offerFilters) => edit(({ offerFilters: _, ...content }) =>
@@ -157,9 +185,14 @@ export default function App() {
       {showValidation && (
         <ValidationRun strategyName={strategy.content.name} version={version} jobs={validation.jobs}
           running={validation.running} passed={validation.passed} onBack={() => backToEditor()}
-          onRun={() => { setMessage(''); void validation.start(strategy); }} onCancel={validation.cancel}
+          onRun={() => { setMessage(''); setPublicationError(''); void validation.start(strategy); }} onCancel={validation.cancel}
+          saving={saving} published={published} publicationError={publicationError} onPublish={publish}
           onExport={exportForCi} onOpenFile={backToEditor} />
       )}
+      {showTraffic && <DemoTraffic onBack={() => {
+        setShowTraffic(false);
+        window.requestAnimationFrame(() => document.getElementById('open-traffic')?.focus());
+      }} />}
       {dialog && <StrategyDialog strategy={dialog === 'edit' ? strategy : undefined}
         ids={new Set(strategies.map(({ id }) => id))} onClose={() => setDialog(undefined)} onSave={saveProperties} />}
       {message && <div className="notice" role="status">{message}

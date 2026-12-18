@@ -1,7 +1,6 @@
 import os
-import re
 
-from .bundle import SCRIPT_TYPES, read_json, require
+from .bundle import read_json, require, require_enabled_scripts, validate_identity
 
 
 def check_sql(path):
@@ -22,12 +21,9 @@ def publish(path):
     from psycopg.types.json import Jsonb
 
     strategy = read_json(path)
+    validate_identity(strategy)
     sid, version, scripts = strategy["id"], strategy["version"], strategy["scripts"]
-    require(isinstance(sid, str) and sid != "fallback" and re.fullmatch(r"[A-Za-z0-9._-]{1,100}", sid),
-            "Invalid strategy id")
-    require(type(version) is int and 0 < version <= 2147483647, "version must be a positive int32")
-    require(isinstance(scripts, list) and {s["script_type"] for s in scripts if s.get("enabled", True)} == SCRIPT_TYPES,
-            "Each strategy needs all three enabled script types")
+    require_enabled_scripts(scripts)
 
     with psycopg.connect(os.environ["ABFLOW_PUBLISH_DSN"]) as connection:
         # Keep the checksum format of versions published before the CI change.

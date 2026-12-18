@@ -11,11 +11,10 @@ object RequestCleanupDaemonSpec extends ZIOSpecDefault:
         calls.updateAndGet(_ :+ (retention -> batch)).map { attempts =>
           if attempts.size == 1 then DeletedRequests(batch.toLong, 0) else DeletedRequests(0, 0)
         }
-      _ <- ZLayer.make[RequestCleanup](
-        RequestCleanupDaemon.layer,
+      _ <- RequestCleanupDaemon.run.provide(
         ZLayer.succeed(repository),
         ZLayer.succeed(CleanupConfig(30.seconds, 180, 10, 5.seconds))
-      ).build
+      ).forkScoped
       _ <- TestClock.adjust(1.second)
       initial <- calls.get
       _ <- TestClock.adjust(28.seconds)

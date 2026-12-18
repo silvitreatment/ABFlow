@@ -12,9 +12,10 @@ private[postgres] object StrategyResultRows:
   private given JsonDecoder[TermType] = JsonDecoder.string.mapOrFail { name =>
     TermType.values.find(_.toString == name).toRight("unknown term_type")
   }
-  private given JsonDecoder[OfferStatus] = JsonDecoder.string.mapOrFail { name =>
-    OfferStatus.values.find(_.toString == name).toRight("status must be AGR, REJ or NULL")
-  }
+  private given JsonCodec[OfferStatus] = JsonCodec.string.transformOrFail(
+    name => OfferStatus.values.find(_.toString == name).toRight("status must be AGR, REJ or NULL"),
+    _.toString
+  )
 
   final case class ApplicableRow(applicable: Boolean) derives JsonDecoder
 
@@ -40,6 +41,10 @@ private[postgres] object StrategyResultRows:
       status: Option[OfferStatus],
       orderPosition: Option[Int],
       rejectReason: Option[String]
-  ) derives JsonDecoder:
+  ) derives JsonCodec:
     def decision: OfferDecision =
       this.into[OfferDecision].withFieldRenamed(_.orderPosition, _.order).transform
+
+  object OfferRow:
+    def from(decision: OfferDecision): OfferRow =
+      decision.into[OfferRow].withFieldRenamed(_.order, _.orderPosition).transform

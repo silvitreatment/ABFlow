@@ -1,5 +1,6 @@
 package abflow.strategy.registry
 
+import abflow.db.DatabaseResilience
 import zio.*
 
 object StrategyRefreshDaemon:
@@ -8,7 +9,18 @@ object StrategyRefreshDaemon:
       for
         repository <- ZIO.service[StrategyRepository]
         config <- ZIO.service[RegistryConfig]
-        registry <- StrategyRegistryImpl.make(repository, config)
-        _ <- registry.refresh.repeat(Schedule.spaced(config.refreshInterval)).forkScoped
-      yield registry
+        state <- Ref.make(Option.empty[(StrategySnapshot, Long)])
+        refresh = DatabaseResilience.bounded("Load published strategies", config.loadTimeout)(repository.load)
+          .zip(Clock.nanoTime)
+          .flatMap(latest => state.set(Some(latest)))
+          .catchAll(error => ZIO.logWarning(error.getMessage))
+        _ <- refresh.repeat(Schedule.spaced(config.refreshInterval)).forkScoped
+      yield new StrategyRegistry:
+        def current: IO[StrategySnapshotUnavailable.type, StrategySnapshot] =
+          for
+            now <- Clock.nanoTime
+            latest <- state.get
+            fresh <- ZIO.fromOption(latest.filter { (_, loadedAt) => now - loadedAt <= config.maxSnapshotAge.toNanos })
+              .orElseFail(StrategySnapshotUnavailable)
+          yield fresh._1
     }

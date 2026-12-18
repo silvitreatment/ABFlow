@@ -7,7 +7,6 @@ import abflow.strategy.execution.{StrategyScriptError, StrategySession}
 import doobie.*
 import doobie.implicits.*
 import doobie.postgres.implicits.*
-import io.scalaland.chimney.dsl.*
 import zio.*
 import zio.interop.catz.*
 import zio.json.*
@@ -73,7 +72,7 @@ private[postgres] final class StrategySessionImpl(xa: Transactor[Task], requestI
   }
 
   def updateOffers(decisions: Vector[OfferDecision]): Task[Unit] =
-    val batch = decisions.map(DecisionRow.from).toJson
+    val batch = decisions.map(OfferRow.from).toJson
     sql"""
       UPDATE strategy_runtime.strategy_offer AS offer
       SET status = patch.status, order_position = patch.order_position, reject_reason = patch.reject_reason
@@ -93,18 +92,3 @@ private object StrategySessionImpl:
       else if sql.startsWith("/*", index) then index = Parser.parseBlockComment(chars, index) + 1
       else return false
     true
-
-  @jsonMemberNames(SnakeCase)
-  private final case class DecisionRow(
-      offerId: String,
-      status: Option[String],
-      orderPosition: Option[Int],
-      rejectReason: Option[String]
-  ) derives JsonEncoder
-
-  private object DecisionRow:
-    def from(decision: OfferDecision): DecisionRow =
-      decision.into[DecisionRow]
-        .withFieldRenamed(_.order, _.orderPosition)
-        .withFieldComputed(_.status, _.status.map(_.toString))
-        .transform

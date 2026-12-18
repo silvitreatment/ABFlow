@@ -4,6 +4,7 @@
 .run-toolbar, .run-actions, .job-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .run-toolbar, .job-heading { justify-content: space-between; }
 .run-toolbar { padding: 8px; background: var(--panel); border: 1px solid var(--line); }
+.run-actions input { max-width: 100%; min-height: 30px; border: 1px solid #888; padding: 4px 8px; }
 .run-layout { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
 .run-jobs, .run-output { min-width: 0; border: 1px solid var(--line); }
 .run-jobs h2, .job-heading { padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line); }

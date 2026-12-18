@@ -47,6 +47,9 @@ final class DecisionServiceImpl private (
       requestId: UUID,
       offers: Vector[Offer]
   ): IO[DecisionError, Processing] =
+    def evaluate(request: StrategyRequest, strategy: Strategy): Task[Processing] =
+      executor.run(request)(OfferProcessing.evaluate(_, strategy, offers))
+
     for
       _ <- ZIO.fail(DecisionError.MissingStrategyId).when(strategyId.trim.isEmpty)
       _ <- ZIO.fail(DecisionError.TooManyOffers(config.maxOffers)).when(offers.size > config.maxOffers)
@@ -55,18 +58,17 @@ final class DecisionServiceImpl private (
       prepared <- prepare(context, requestId, offers)
       (strategies, request) = prepared
       selected = strategies.in(StrategyMode.Enabled).find(_.ref.id == strategyId)
-      result <- ZIO.foreach(selected) { strategy =>
-        withinDeadline(requestId)(recover(strategy)(executor.run(request)(OfferProcessing.evaluate(_, strategy, offers))))
-          .map(_.flatten)
-      }
+      result <- selected match
+        case Some(strategy) => withinDeadline(requestId)(recover(strategy)(evaluate(request, strategy).asSome)).map(_.flatten)
+        case None => ZIO.none
       _ <- shadow(strategies.in(StrategyMode.Shadow), request) { strategy =>
-        executor.run(request)(OfferProcessing.evaluate(_, strategy, offers)).map { processing =>
+        evaluate(request, strategy).map { processing =>
           processing.decisions.values.toVector.sortBy(_.offerId).map { change =>
             ShadowOffer(change.offerId, change.status.map(_.toString), change.order, change.rejectReason)
           }.toJson
         }
       }
-    yield result.flatten.getOrElse(Processing(Fallback, Map.empty))
+    yield result.getOrElse(Processing(Fallback, Map.empty))
 
   private def prepare(
       context: RequestContext,
@@ -98,7 +100,7 @@ final class DecisionServiceImpl private (
             }
           }
         }.flatMap { result =>
-          result.flatten match
+          result match
             case selection @ Some(_) => ZIO.succeed(selection)
             case None => choose(remaining, request)
         }
@@ -109,11 +111,9 @@ final class DecisionServiceImpl private (
   )(evaluate: Strategy => Task[String]): UIO[Unit] =
     ZIO.foreachDiscard(strategies) { strategy =>
       shadowJobs.submit {
-        ZIO.logAnnotate("requestId", request.id.toString) {
-          withinDeadline(request.id)(evaluate(strategy)
-            .flatMap(result => ZIO.logInfo(s"Shadow strategy ${label(strategy)} result: $result"))
-            .catchAll(error => ZIO.logWarning(s"Shadow strategy ${label(strategy)} failed: ${errorSummary(error)}"))).unit
-        }
+        withinDeadline(request.id)(evaluate(strategy)
+          .flatMap(result => ZIO.logInfo(s"Shadow strategy ${label(strategy)} result: $result"))
+          .catchAll(error => ZIO.logWarning(s"Shadow strategy ${label(strategy)} failed: ${errorSummary(error)}"))).unit
       }
     }
 
@@ -124,8 +124,8 @@ final class DecisionServiceImpl private (
       )
     }
 
-  private def recover[A](strategy: Strategy)(effect: Task[A]): UIO[Option[A]] =
-    effect.asSome.catchAll(error =>
+  private def recover[A](strategy: Strategy)(effect: Task[Option[A]]): UIO[Option[A]] =
+    effect.catchAll(error =>
       ZIO.logWarning(s"Strategy ${label(strategy)} evaluation failed: ${errorSummary(error)}").as(None)
     )
 

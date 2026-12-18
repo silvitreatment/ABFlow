@@ -40,6 +40,7 @@ export function StrategyInspector(props: {
               {props.strategy.versions.map((version) => (
                 <li key={version.number}>
                   <strong>v{version.number}</strong>
+                  {version.published && <span>В БД</span>}
                   <time dateTime={version.savedAt}>{date.format(new Date(version.savedAt))}</time>
                   <button type="button" aria-label={`Восстановить версию ${version.number}`}
                     onClick={() => props.onRestore(version)}>Восстановить</button>
