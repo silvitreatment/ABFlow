@@ -23,7 +23,7 @@ python strategy-ci/strategy.py publish /tmp/abflow-bundle.json
 
 docker compose exec -T postgres psql -U abflow_admin -d abflow <<'SQL'
 UPDATE registry.sql_strategies
-SET active_version = 2, mode = 'enabled'
+SET active_version = 3, mode = 'enabled'
 WHERE id = 'npv-cutoff';
 SQL
 
@@ -32,7 +32,7 @@ python strategy-ci/strategy.py verify strategy-ci/example/fixtures.json /tmp/abf
 
 Фикстуры сравнивают статус и JSON-ответ целиком. Каждой ручке нужен хотя бы один успешный сценарий с ID публикуемой стратегии, чтобы ответ фолбэка не мог скрыть ошибку исполнения. Утилита CI записывает версию и скрипты в одной транзакции и проверяет контрольную сумму при повторной публикации. Роль `abflow_publisher` получает права на вставку в реестр, поэтому её учётные данные предназначены для доверенного CI. Активация, переключение режима и откат выполняются отдельным обновлением строки реестра.
 
-В [скрипте обработки](example/offer_processing.sql) `JOIN` связывает оффер с контекстом запроса. CTE `evaluated` вычисляет причину отказа по NPV или запрету комиссии. `row_number() OVER (...)` назначает позиции по всему запросу. Сначала идут одобренные офферы, внутри статуса сортировка идёт по NPV, при равном NPV — по ID.
+В [скрипте обработки](example/offer_processing.sql) `JOIN` связывает оффер с контекстом запроса. CTE `evaluated` вычисляет причину отказа по NPV или запрету комиссии. `array_agg` собирает идентификаторы в отсортированный массив, а `WITH ORDINALITY` назначает позиции при его разворачивании. Сначала идут одобренные офферы, внутри статуса сортировка идёт по убыванию NPV, при равном NPV — по ID.
 
 ## Стратегия случайного отказа BNPL
 
