@@ -58,6 +58,6 @@ SQL
 python strategy-ci/strategy.py verify strategy-ci/random-rejection/fixtures.json /tmp/abflow-random-rejection.json --wait 15
 ```
 
-Для `check-sql` и `publish` используйте локальные DSN из примера выше. Мок вычисляет стабильную группу по ключу эксперимента и `ssoId` и отдаёт её через `dco_results`. При доле 50% `fixture-test-1` попадает в Test, а `fixture-control-2` в Control. При выключенном моке, отсутствующем результате DCO или значении, отличном от `test`, исполняется Control.
+Для `check-sql` и `publish` используйте локальные DSN из примера выше. Для запрошенного ключа мока группа определяется остатком от `ssoId.hashCode` по модулю 100 и передаётся через `dco_results`. При доле 50% `fixture-test-1` попадает в Test, а `fixture-control-2` в Control. При выключенном моке, отсутствующем результате DCO или значении, отличном от `test`, исполняется Control.
 
 Режим стратегии задаётся отдельно в реестре каждой БД. Публикация новой стратегии создаёт её в режиме `disabled`.
