@@ -1,6 +1,7 @@
 # ABFlow
 
 <img width="513" height="675" alt="image" src="https://github.com/user-attachments/assets/14753d4e-d553-415e-9ad8-5ab09c211116" />
+<img width="1470" height="801" alt="image" src="https://github.com/user-attachments/assets/ae4b9453-aca3-45e3-8bc8-db823b627e42" />
 
 
 ABFlow выбирает продукты для заявки и обрабатывает офферы через версионируемые SQL-стратегии. Scala 3 и ZIO отвечают за сценарии и жизненный цикл сервиса, Tapir описывает HTTP-контракты, Doobie исполняет запросы в PostgreSQL 17.
