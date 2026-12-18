@@ -1,5 +1,8 @@
 # ABFlow
 
+<img width="513" height="675" alt="image" src="https://github.com/user-attachments/assets/14753d4e-d553-415e-9ad8-5ab09c211116" />
+
+
 ABFlow выбирает продукты для заявки и обрабатывает офферы через версионируемые SQL-стратегии. Scala 3 и ZIO отвечают за сценарии и жизненный цикл сервиса, Tapir описывает HTTP-контракты, Doobie исполняет запросы в PostgreSQL 17.
 
 Для разработки стратегий есть [локальный редактор на React и TypeScript](admin-ui/README.md).
