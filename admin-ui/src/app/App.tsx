@@ -7,18 +7,20 @@ import { readStrategies, writeStrategies } from '../strategies/storage';
 import { StrategyDialog } from '../strategies/StrategyDialog';
 import { StrategyInspector, type InspectorTab } from '../strategies/StrategyInspector';
 import { StrategyList } from '../strategies/StrategyList';
-import { validate, type CheckResult } from '../strategies/validation';
+import { useValidationRun } from '../strategies/validation/useValidationRun';
+import { ValidationRun } from '../strategies/validation/ValidationRun';
 
 export default function App() {
   const [strategies, setStrategies] = useState(readStrategies);
   const [selectedId, setSelectedId] = useState(() => strategies[0].id);
   const [activeFile, setActiveFile] = useState<FileKey>('OFFER_PROCESSING');
   const [editorRevision, setEditorRevision] = useState(0);
-  const [inspector, setInspector] = useState<InspectorTab>('checks');
+  const [inspector, setInspector] = useState<InspectorTab>('schema');
   const [listFilters, setListFilters] = useState({ query: '', draftsOnly: false });
   const [listOpen, setListOpen] = useState(false);
   const [dialog, setDialog] = useState<'new' | 'edit'>();
-  const [results, setResults] = useState<CheckResult[]>();
+  const [showValidation, setShowValidation] = useState(false);
+  const validation = useValidationRun();
   const [message, setMessage] = useState('');
   const [storageFailed, setStorageFailed] = useState(false);
   const search = useRef<HTMLInputElement>(null);
@@ -44,7 +46,7 @@ export default function App() {
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (!showValidation && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setListOpen(true);
         window.requestAnimationFrame(() => search.current?.focus());
@@ -52,17 +54,17 @@ export default function App() {
     };
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, []);
+  }, [showValidation]);
 
   function select(entry: Strategy) {
     setSelectedId(entry.id);
     setActiveFile(entry.versions.length ? 'OFFER_PROCESSING' : 'IS_APPLICABLE');
-    setResults(undefined);
+    validation.reset();
     setListOpen(false);
   }
 
   function edit(update: (content: Content) => Content) {
-    setResults(undefined);
+    validation.reset();
     setStrategies((previous) => previous.map((entry) =>
       entry.id === strategy.id ? { ...entry, content: update(entry.content) } : entry));
   }
@@ -76,24 +78,21 @@ export default function App() {
   }
 
   function openChecks() {
-    setInspector('checks');
-    if (window.matchMedia('(max-width: 760px)').matches) {
-      document.getElementById('strategy-inspector')?.scrollIntoView({ block: 'start' });
-    }
+    setMessage('');
+    setShowValidation(true);
+    if (!validation.jobs.length) void validation.start(strategy);
   }
 
-  function check() {
-    const result = validate(strategy);
-    setResults(result);
-    openChecks();
-    return result.every(({ ok }) => ok);
+  function backToEditor(file?: FileKey) {
+    if (file) setActiveFile(file);
+    setShowValidation(false);
+    window.requestAnimationFrame(() => {
+      document.getElementById(file ? 'strategy-editor' : 'open-validation')?.focus();
+    });
   }
 
   function exportForCi() {
-    if (!check()) {
-      setMessage('Исправьте ошибки перед экспортом');
-      return;
-    }
+    if (!validation.passed) return;
     try {
       downloadStrategy(strategy);
       saveVersion();
@@ -123,36 +122,44 @@ export default function App() {
 
   return (
     <div className="app">
-      <a className="skip-link" href="#strategy-editor">Перейти к редактору</a>
-      <header className="topbar">
-        <strong>ABFlow</strong>
-        <button type="button" className="list-toggle" aria-expanded={listOpen} aria-controls="strategy-list"
-          onClick={() => setListOpen((open) => !open)}>Стратегии</button>
-        {storageFailed && <span role="alert">Хранилище браузера недоступно</span>}
-      </header>
-      <div className="workspace">
-        <StrategyList strategies={strategies} selectedId={strategy.id} filters={listFilters} open={listOpen}
-          searchRef={search} onFilterChange={setListFilters} onSelect={select} onCreate={() => setDialog('new')} />
-        <main className="main" id="strategy-editor" tabIndex={-1}>
-          <div className="title-line">
-            <h1>{strategy.content.name}</h1>
-            <span className="version">v{version}{isDirty ? ' · Черновик' : ''}</span>
-          </div>
-          <div className="toolbar">
-            <button type="button" className="primary" onClick={saveVersion} disabled={!isDirty}>Сохранить</button>
-            <button type="button" onClick={check}>Проверить</button>
-            <button type="button" onClick={exportForCi}>Экспорт для CI</button>
-            <button type="button" onClick={() => setDialog('edit')}>Свойства</button>
-          </div>
-          <OfferFilterForm key={strategy.id} filters={strategy.content.offerFilters ?? []}
-            onChange={(offerFilters) => edit(({ offerFilters: _, ...content }) =>
-              offerFilters.length ? { ...content, offerFilters } : content)} />
-          <SqlEditor key={`${strategy.id}:${editorRevision}`} strategyId={strategy.id} activeFile={activeFile} value={strategy.content.files[activeFile]}
-            onChange={(value) => edit((content) => ({ ...content, files: { ...content.files, [activeFile]: value } }))}
-            onSelect={setActiveFile} notify={setMessage} />
-        </main>
-        <StrategyInspector strategy={strategy} active={inspector} results={results} onSelect={setInspector} onRestore={restore} />
+      <a className="skip-link" href={showValidation ? '#validation-run' : '#strategy-editor'}>
+        {showValidation ? 'Перейти к проверкам' : 'Перейти к редактору'}
+      </a>
+      <div hidden={showValidation}>
+        <header className={storageFailed ? 'topbar with-alert' : 'topbar'}>
+          <button type="button" className="list-toggle" aria-expanded={listOpen} aria-controls="strategy-list"
+            onClick={() => setListOpen((open) => !open)}>Стратегии</button>
+          {storageFailed && <span role="alert">Хранилище браузера недоступно</span>}
+        </header>
+        <div className="workspace">
+          <StrategyList strategies={strategies} selectedId={strategy.id} filters={listFilters} open={listOpen}
+            searchRef={search} onFilterChange={setListFilters} onSelect={select} onCreate={() => setDialog('new')} />
+          <main className="main" id="strategy-editor" tabIndex={-1}>
+            <div className="title-line">
+              <h1>{strategy.content.name}</h1>
+              <span className="version">v{version}{isDirty ? ' · Черновик' : ''}</span>
+            </div>
+            <div className="toolbar">
+              <button type="button" className="primary" onClick={saveVersion} disabled={!isDirty || validation.running}>Сохранить</button>
+              <button type="button" id="open-validation" onClick={openChecks}>Проверки</button>
+              <button type="button" onClick={() => setDialog('edit')}>Свойства</button>
+            </div>
+            <OfferFilterForm key={strategy.id} filters={strategy.content.offerFilters ?? []}
+              onChange={(offerFilters) => edit(({ offerFilters: _, ...content }) =>
+                offerFilters.length ? { ...content, offerFilters } : content)} />
+            <SqlEditor key={`${strategy.id}:${editorRevision}`} strategyId={strategy.id} activeFile={activeFile} value={strategy.content.files[activeFile]}
+              onChange={(value) => edit((content) => ({ ...content, files: { ...content.files, [activeFile]: value } }))}
+              onSelect={setActiveFile} notify={setMessage} />
+          </main>
+          <StrategyInspector strategy={strategy} active={inspector} onSelect={setInspector} onRestore={restore} />
+        </div>
       </div>
+      {showValidation && (
+        <ValidationRun strategyName={strategy.content.name} version={version} jobs={validation.jobs}
+          running={validation.running} passed={validation.passed} onBack={() => backToEditor()}
+          onRun={() => { setMessage(''); void validation.start(strategy); }} onCancel={validation.cancel}
+          onExport={exportForCi} onOpenFile={backToEditor} />
+      )}
       {dialog && <StrategyDialog strategy={dialog === 'edit' ? strategy : undefined}
         ids={new Set(strategies.map(({ id }) => id))} onClose={() => setDialog(undefined)} onSave={saveProperties} />}
       {message && <div className="notice" role="status">{message}

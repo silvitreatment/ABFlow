@@ -1,0 +1,37 @@
+.validation-run { max-width: 68rem; margin: 0 auto; padding: 16px 12px; }
+.run-heading { margin: 12px 0; }
+.run-heading p { color: var(--muted); overflow-wrap: anywhere; }
+.run-toolbar, .run-actions, .job-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.run-toolbar, .job-heading { justify-content: space-between; }
+.run-toolbar { padding: 8px; background: var(--panel); border: 1px solid var(--line); }
+.run-layout { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.run-jobs, .run-output { min-width: 0; border: 1px solid var(--line); }
+.run-jobs h2, .job-heading { padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.run-jobs li + li { border-top: 1px solid var(--line); }
+.run-jobs button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border: 0;
+  background: #fff;
+}
+.run-jobs button:hover { background: var(--panel); }
+.run-jobs button[aria-pressed="true"] { background: #ddd; box-shadow: inset 3px 0 #333; }
+.job-status { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+.job-status-running, .job-status-failed { font-weight: bold; color: #111; }
+.job-log {
+  min-height: 8rem;
+  margin: 0;
+  padding: 10px;
+  font: 13px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .run-layout { grid-template-columns: minmax(0, 1fr); }
+}
