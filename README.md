@@ -134,7 +134,7 @@ sbt -Dconfig.file=/path/to/abflow.conf runProd
 
 ```sql
 UPDATE registry.sql_strategies
-SET active_version = 2, mode = 'shadow'
+SET active_version = 3, mode = 'shadow'
 WHERE id = 'npv-cutoff';
 
 UPDATE registry.sql_strategies SET mode = 'enabled' WHERE id = 'npv-cutoff';
