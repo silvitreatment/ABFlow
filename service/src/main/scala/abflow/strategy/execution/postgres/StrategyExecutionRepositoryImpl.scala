@@ -10,7 +10,7 @@ final class StrategyExecutionRepositoryImpl private (transaction: RuntimeTransac
     extends StrategyExecutionRepository:
   def run[A](request: StrategyRequest)(evaluate: StrategySession => Task[A]): Task[A] =
     transaction.run { xa =>
-      StrategyRequestSql.insert(request).transact(xa) *> evaluate(new StrategySessionImpl(xa))
+      StrategyRequestSql.insert(request).transact(xa) *> evaluate(new StrategySessionImpl(xa, request.id))
     }
 
 object StrategyExecutionRepositoryImpl:

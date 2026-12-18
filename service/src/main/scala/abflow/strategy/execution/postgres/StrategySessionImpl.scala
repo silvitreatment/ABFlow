@@ -6,15 +6,17 @@ import abflow.strategy.StrategyScript
 import abflow.strategy.execution.{StrategyScriptError, StrategySession}
 import doobie.*
 import doobie.implicits.*
+import doobie.postgres.implicits.*
 import io.scalaland.chimney.dsl.*
 import zio.*
 import zio.interop.catz.*
 import zio.json.*
 
+import java.util.UUID
 import org.postgresql.core.Parser
 import scala.jdk.CollectionConverters.*
 
-private[postgres] final class StrategySessionImpl(xa: Transactor[Task]) extends StrategySession:
+private[postgres] final class StrategySessionImpl(xa: Transactor[Task], requestId: UUID) extends StrategySession:
   import StrategySessionImpl.*
 
   import StrategyResultRows.*
@@ -78,7 +80,7 @@ private[postgres] final class StrategySessionImpl(xa: Transactor[Task]) extends 
       FROM jsonb_to_recordset(CAST($batch AS jsonb)) AS patch(
         offer_id TEXT, status TEXT, order_position INT, reject_reason TEXT
       )
-      WHERE offer.offer_id = patch.offer_id
+      WHERE offer.id = $requestId AND offer.offer_id = patch.offer_id
     """.update.run.transact(xa).when(decisions.nonEmpty).unit
 
 private object StrategySessionImpl:

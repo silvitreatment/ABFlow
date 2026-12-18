@@ -34,12 +34,19 @@ curl -fsS http://localhost:8080/health/ready
 
 `docker compose up --build --wait` собирает образ сервиса и запускает его вместе с PostgreSQL. На пустом томе [скрипт инициализации](db/docker/010-init.sh) создаёт роли и применяет все файлы из [db/migrations](db/migrations/) по номеру в одной транзакции.
 
-Для базы со старой схемой, в которой уже применена `002_cutoff_and_workspace.sql`, остановите сервис и публикацию стратегий и один раз выполните переход от владельца схем. Скрипт сохраняет стратегии, версии и настройки Cutoff. После перехода запустите новую сборку сервиса и используйте обновлённую утилиту публикации.
+Для базы со старой схемой, в которой уже применена `002_cutoff_and_workspace.sql`, остановите сервис и публикацию стратегий и один раз выполните переход от имени администратора PostgreSQL. Скрипт сохраняет стратегии, версии и настройки Cutoff. После перехода запустите новую сборку сервиса и используйте обновлённую утилиту публикации.
 
 ```bash
 docker compose cp db/upgrade_from_legacy.sql postgres:/opt/abflow/upgrade_from_legacy.sql
 docker compose exec -T postgres psql -U abflow_admin -d abflow -v ON_ERROR_STOP=1 \
   -f /opt/abflow/upgrade_from_legacy.sql
+```
+
+Для базы, где уже применены миграции `001`–`017`, остановите сервис и примените `018` от имени администратора PostgreSQL. Миграция очищает временные строки обработки и отзывает общий доступ к `set_config` в этой базе, чтобы SQL стратегии не мог сменить `RequestId` во время запроса.
+
+```bash
+docker compose exec -T postgres psql -U abflow_admin -d abflow -v ON_ERROR_STOP=1 --single-transaction \
+  -f /opt/abflow/migrations/018_request_id_isolation.sql
 ```
 
 ### Профили и настройки
@@ -103,7 +110,7 @@ sbt -Dconfig.file=/path/to/abflow.conf runProd
 
 ## SQL-стратегии
 
-В SQL доступны представления `context` и `offers` над рабочими таблицами `UNLOGGED`. PostgreSQL RLS ограничивает видимость идентификатором транзакции. Представление `offers` также связывает офферы с контекстом по RequestId внутри транзакции. Поэтому параллельные запросы с одинаковым RequestId изолированы.
+В SQL доступны представления `context` и `offers` над рабочими таблицами `UNLOGGED`. Сервис устанавливает `RequestId` на время транзакции. PostgreSQL RLS разрешает чтение и изменение рабочих строк с этим ID, а представление `offers` связывает офферы с контекстом по тому же ключу. Параллельные запуски с одинаковым `RequestId` выполняются по очереди в пределах таймаутов запроса.
 
 Записи обработки откатываются при завершении сеанса. PostgreSQL ограничивает время жизни рабочей транзакции. Фоновая очистка каждые 30 секунд запускает из [Doobie-репозитория](service/src/main/scala/abflow/strategy/execution/cleanup/postgres/RequestCleanupRepositoryImpl.scala) пакетный запрос с `SKIP LOCKED`. Запрос удаляет записи старше 3 минут и возвращает два счётчика.
 

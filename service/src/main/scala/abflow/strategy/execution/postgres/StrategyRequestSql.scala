@@ -17,6 +17,7 @@ private[postgres] object StrategyRequestSql:
     val partner = context.partner.map(_.toJson)
     val products = context.products.map(_.sqlName).toList
     for
+      _ <- Fragment.const(s"SET LOCAL abflow.request_id = '${request.id}'").update.run
       _ <- sql"""
         INSERT INTO strategy_runtime.strategy_context
           (id, amount, interface_type, channel, sub_channel, platform, sso_id, point_id,

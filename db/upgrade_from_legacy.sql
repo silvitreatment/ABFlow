@@ -24,4 +24,6 @@ DROP FUNCTION IF EXISTS partner_settings.point_cutoff_rules(TEXT, UUID);
 DROP FUNCTION IF EXISTS partner_settings.cutoff_defaults();
 DROP FUNCTION registry.publish_strategy(JSONB);
 
+\ir migrations/018_request_id_isolation.sql
+
 COMMIT;

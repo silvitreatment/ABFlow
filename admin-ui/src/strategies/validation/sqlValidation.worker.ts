@@ -4,6 +4,7 @@ import offers from '../../../../db/migrations/010_request_offers.sql?raw';
 import isolation from '../../../../db/migrations/012_request_isolation.sql?raw';
 import views from '../../../../db/migrations/013_request_views.sql?raw';
 import access from '../../../../db/migrations/016_request_access.sql?raw';
+import requestIdIsolation from '../../../../db/migrations/018_request_id_isolation.sql?raw';
 import type { SqlCheck, SqlValidationResponse } from './sqlValidation';
 import type { JobUpdate } from './jobs';
 
@@ -37,6 +38,7 @@ async function checkScripts(scripts: SqlCheck[]) {
       ${isolation}
       ${views}
       ${access}
+      ${requestIdIsolation}
     `);
 
     progress({ key: 'engine', status: 'passed', message: 'Рабочие представления загружены.' });
@@ -48,6 +50,7 @@ async function checkScripts(scripts: SqlCheck[]) {
           await tx.exec(`
             SET TRANSACTION READ ONLY;
             SET LOCAL ROLE abflow_runtime;
+            SET LOCAL abflow.request_id = '00000000-0000-0000-0000-000000000001';
             SET LOCAL search_path = pg_catalog, strategy_runtime, pg_temp;
           `);
           await tx.query(declaration + script.source);
