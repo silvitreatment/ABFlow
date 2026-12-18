@@ -53,6 +53,7 @@ button:disabled, button:disabled:hover { color: #555; background: #eee; border-c
   background: #222;
   color: #fff;
 }
+.topbar:not(.with-alert) { display: none; }
 .topbar button { color: #111; }
 .topbar button:focus-visible { outline-color: #fff; }
 .topbar [role="alert"] { font-size: 13px; margin-left: auto; }
@@ -60,7 +61,7 @@ button:disabled, button:disabled:hover { color: #555; background: #eee; border-c
 .workspace {
   display: grid;
   grid-template-columns: 13.5rem minmax(0, 1fr) 16.5rem;
-  min-height: calc(100dvh - 38px);
+  min-height: 100dvh;
 }
 .strategy-list, .inspector { min-width: 0; background: var(--panel); }
 .strategy-list { border-right: 1px solid var(--line); }
@@ -109,9 +110,8 @@ input[type="checkbox"]:checked { background: #333; box-shadow: inset 0 0 0 2px #
 .inspector { border-left: 1px solid var(--line); }
 .inspector .tabs { padding: 10px; border-bottom: 1px solid var(--line); }
 .inspector-content { padding: 10px; overflow-wrap: anywhere; }
-.check-list li, .version-list li, .schema-item { border-bottom: 1px solid var(--line); padding: 6px 0; }
-.check-list p, .version-list time, .ci-note { font-size: 13px; color: var(--muted); }
-.ci-note { margin-top: 12px; }
+.version-list li, .schema-item { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.version-list time { font-size: 13px; color: var(--muted); }
 .version-list li { display: grid; justify-items: start; gap: 3px; }
 .schema-item summary { cursor: pointer; }
 .schema-item dl { margin: 4px 0 0; font: 12px/1.4 var(--mono); }
@@ -144,7 +144,8 @@ input[type="checkbox"]:checked { background: #333; box-shadow: inset 0 0 0 2px #
 }
 
 @media (max-width: 760px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .topbar:not(.with-alert) { display: flex; }
+  .workspace { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: calc(100dvh - 38px); }
   .list-toggle { display: inline-block; }
   .strategy-list { display: none; border-right: 0; border-bottom: 1px solid var(--line); }
   .strategy-list.list-open { display: block; }

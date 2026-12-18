@@ -4,11 +4,14 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: { exclude: ['@electric-sql/pglite'] },
+  worker: { format: 'es' },
   server: {
     fs: {
       allow: [
         fileURLToPath(new URL(".", import.meta.url)),
         fileURLToPath(new URL("../strategy-ci/example", import.meta.url)),
+        fileURLToPath(new URL("../db/migrations", import.meta.url)),
       ],
     },
   },
