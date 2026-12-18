@@ -162,7 +162,7 @@ WHERE id = 'npv-cutoff';
 
 - [service](service/) — сценарии сервиса и HTTP API. В [decision](service/src/main/scala/abflow/decision/) находятся выбор продуктов, обработка офферов и shadow-воркеры. [Cutoff](service/src/main/scala/abflow/cutoff/), [DCO](service/src/main/scala/abflow/dco/) и [HTTP V2](service/src/main/scala/abflow/http/v2/) имеют свои пакеты.
 - [strategy](service/src/main/scala/abflow/strategy/) — модели SQL-стратегий, реестр и исполнитель. Синхронизация лежит в `strategy.registry`, очистка рабочих таблиц — в `strategy.execution.cleanup`. SQL-репозитории находятся в пакетах `postgres` своих областей.
-- [db](db/) — JDBC-подключения, пул чтения, транзакции, обработка ошибок БД и миграции PostgreSQL.
+- [db](db/) — JDBC-подключения, пул чтения, транзакции, обработка ошибок БД и миграции PostgreSQL. [Схемы БД, ключи и права доступа](db/architecture/README.md).
 - [admin-ui](admin-ui/) — редактор стратегий. Компоненты редактора SQL, фильтры, хранение черновиков, проверки и ZIP-экспорт находятся в [admin-ui/src/strategies](admin-ui/src/strategies/).
 - [strategy-ci](strategy-ci/) — CLI для сборки, проверки и публикации стратегий. Сборка bundle, HTTP-сценарии и доступ к PostgreSQL находятся в [strategy_ci](strategy-ci/strategy_ci/).
 

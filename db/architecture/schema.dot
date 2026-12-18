@@ -1,0 +1,134 @@
+digraph DatabaseSchema {
+  graph [label="PostgreSQL 17 · физическая схема после миграции 018", labelloc=t,
+    fontsize=19, fontname="Arial", rankdir=TB, bgcolor="white", pad=0.28,
+    ranksep=0.55, nodesep=0.82, newrank=true, outputorder=edgesfirst];
+  node [shape=plain, fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=10, color="#444444", arrowsize=0.68];
+
+  subgraph cluster_registry {
+    label="registry · Реестр стратегий"; labelloc=t; labeljust=l; color="#999999"; margin=16;
+    sql_strategies [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>sql_strategies</B></TD></TR>
+<TR><TD PORT="id" ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT">VARCHAR(100)</TD><TD ALIGN="LEFT">PK / FK</TD></TR>
+<TR><TD PORT="mode" ALIGN="LEFT">mode</TD><TD ALIGN="LEFT">strategy_mode</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="active_version" ALIGN="LEFT"><B>active_version</B></TD><TD ALIGN="LEFT">INTEGER <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT">FK</TD></TR>
+<TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    sql_strategy_versions [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>sql_strategy_versions</B></TD></TR>
+<TR><TD PORT="strategy_id" ALIGN="LEFT"><B>strategy_id</B></TD><TD ALIGN="LEFT">VARCHAR(100)</TD><TD ALIGN="LEFT">PK / FK</TD></TR>
+<TR><TD PORT="version" ALIGN="LEFT"><B>version</B></TD><TD ALIGN="LEFT">INTEGER</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="name" ALIGN="LEFT">name</TD><TD ALIGN="LEFT">VARCHAR(200)</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="description" ALIGN="LEFT">description</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="dco_keys" ALIGN="LEFT">dco_keys</TD><TD ALIGN="LEFT">TEXT[]</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="checksum" ALIGN="LEFT">checksum</TD><TD ALIGN="LEFT">BYTEA</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    sql_strategy_scripts [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>sql_strategy_scripts</B></TD></TR>
+<TR><TD PORT="id" ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT">BIGINT</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="strategy_id" ALIGN="LEFT"><B>strategy_id</B></TD><TD ALIGN="LEFT">VARCHAR(100)</TD><TD ALIGN="LEFT">FK / UQ</TD></TR>
+<TR><TD PORT="version" ALIGN="LEFT"><B>version</B></TD><TD ALIGN="LEFT">INTEGER</TD><TD ALIGN="LEFT">FK / UQ</TD></TR>
+<TR><TD PORT="script_type" ALIGN="LEFT">script_type</TD><TD ALIGN="LEFT">script_type</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="script_file" ALIGN="LEFT"><B>script_file</B></TD><TD ALIGN="LEFT">VARCHAR(200)</TD><TD ALIGN="LEFT">UQ</TD></TR>
+<TR><TD PORT="script_sql" ALIGN="LEFT">script_sql</TD><TD ALIGN="LEFT">TEXT</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="description" ALIGN="LEFT">description</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="dco" ALIGN="LEFT">dco</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="execution_order" ALIGN="LEFT">execution_order</TD><TD ALIGN="LEFT">INTEGER</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="enabled" ALIGN="LEFT">enabled</TD><TD ALIGN="LEFT">BOOLEAN</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    { rank=same; sql_strategies; sql_strategy_versions; sql_strategy_scripts; }
+    sql_strategies -> sql_strategy_versions [style=invis, weight=15];
+    sql_strategy_versions -> sql_strategy_scripts [style=invis, weight=15];
+  }
+  subgraph cluster_partner_settings {
+    label="partner_settings · Правила Cutoff"; labelloc=t; labeljust=l; color="#999999"; margin=16;
+    cutoff_npv_settings [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>cutoff_npv_settings</B></TD></TR>
+<TR><TD PORT="id" ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT">UUID</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="product_type" ALIGN="LEFT"><B>product_type</B></TD><TD ALIGN="LEFT">cutoff_product_type</TD><TD ALIGN="LEFT">UQ</TD></TR>
+<TR><TD PORT="interface" ALIGN="LEFT"><B>interface</B></TD><TD ALIGN="LEFT">cutoff_interface_type <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT">UQ</TD></TR>
+<TR><TD PORT="channel" ALIGN="LEFT"><B>channel</B></TD><TD ALIGN="LEFT">cutoff_channel_type <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT">UQ</TD></TR>
+<TR><TD PORT="point_id" ALIGN="LEFT"><B>point_id</B></TD><TD ALIGN="LEFT">UUID <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT">UQ</TD></TR>
+<TR><TD PORT="cutoff_npv" ALIGN="LEFT">cutoff_npv</TD><TD ALIGN="LEFT">INTEGER</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="updated_at" ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="created_by" ALIGN="LEFT">created_by</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    cutoff_npv_default [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>cutoff_npv_default</B></TD></TR>
+<TR><TD PORT="singleton" ALIGN="LEFT"><B>singleton</B></TD><TD ALIGN="LEFT">BOOLEAN</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="cutoff_npv" ALIGN="LEFT">cutoff_npv</TD><TD ALIGN="LEFT">INTEGER</TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    { rank=same; cutoff_npv_settings; cutoff_npv_default; }
+    cutoff_npv_settings -> cutoff_npv_default [style=invis, weight=15];
+  }
+  subgraph cluster_strategy_runtime {
+    label="strategy_runtime · Рабочие таблицы · UNLOGGED"; labelloc=t; labeljust=l; color="#999999"; margin=16;
+    strategy_context [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>strategy_context</B></TD></TR>
+<TR><TD PORT="id" ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT">UUID</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="amount" ALIGN="LEFT">amount</TD><TD ALIGN="LEFT">NUMERIC <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="interface_type" ALIGN="LEFT">interface_type</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="channel" ALIGN="LEFT">channel</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="sub_channel" ALIGN="LEFT">sub_channel</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="platform" ALIGN="LEFT">platform</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="sso_id" ALIGN="LEFT">sso_id</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="point_id" ALIGN="LEFT">point_id</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="product_types" ALIGN="LEFT">product_types</TD><TD ALIGN="LEFT">TEXT[]</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="allow_client_commission" ALIGN="LEFT">allow_client_commission</TD><TD ALIGN="LEFT">BOOLEAN <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="dco_results" ALIGN="LEFT">dco_results</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="additional_fields" ALIGN="LEFT">additional_fields</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="partner" ALIGN="LEFT">partner</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    strategy_offer [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">
+<TR><TD COLSPAN="3" BGCOLOR="#E9E9E9" ALIGN="LEFT"><B>strategy_offer</B></TD></TR>
+<TR><TD PORT="id" ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT">UUID</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="offer_id" ALIGN="LEFT"><B>offer_id</B></TD><TD ALIGN="LEFT">TEXT</TD><TD ALIGN="LEFT">PK</TD></TR>
+<TR><TD PORT="product_type" ALIGN="LEFT">product_type</TD><TD ALIGN="LEFT">TEXT</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="offer_pid" ALIGN="LEFT">offer_pid</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="fin_institute" ALIGN="LEFT">fin_institute</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="tariff_settings" ALIGN="LEFT">tariff_settings</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="max_term" ALIGN="LEFT">max_term</TD><TD ALIGN="LEFT">INTEGER <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="max_term_type" ALIGN="LEFT">max_term_type</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="application_id" ALIGN="LEFT">application_id</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="client_commission_percent" ALIGN="LEFT">client_commission_percent</TD><TD ALIGN="LEFT">NUMERIC <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="npv" ALIGN="LEFT">npv</TD><TD ALIGN="LEFT">NUMERIC <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="cutoff_npv" ALIGN="LEFT">cutoff_npv</TD><TD ALIGN="LEFT">NUMERIC <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="status" ALIGN="LEFT">status</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="reject_reason" ALIGN="LEFT">reject_reason</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="order_position" ALIGN="LEFT">order_position</TD><TD ALIGN="LEFT">INTEGER <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="dco_results" ALIGN="LEFT">dco_results</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="first_payment_percent" ALIGN="LEFT">first_payment_percent</TD><TD ALIGN="LEFT">INTEGER <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="partner_crm_id" ALIGN="LEFT">partner_crm_id</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="interface_type" ALIGN="LEFT">interface_type</TD><TD ALIGN="LEFT">TEXT <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
+</TABLE>>];
+    { rank=same; strategy_context; strategy_offer; }
+    strategy_context -> strategy_offer [style=invis, weight=15];
+  }
+
+  sql_strategies:e -> sql_strategy_versions:w [
+    label="1 : 0..N", dir=none, constraint=false];
+  sql_strategies:n -> sql_strategy_versions:n [
+    xlabel="Активная версия · 0..1 : 0..1", dir=none, constraint=false];
+  sql_strategy_versions:e -> sql_strategy_scripts:w [
+    label="1 : 0..N", dir=none, constraint=false];
+  strategy_context:e -> strategy_offer:w [
+    label="JOIN по id\n0..1 : 0..N", style=dashed, dir=none, constraint=false];
+
+  sql_strategies -> cutoff_npv_settings [style=invis, weight=10];
+  cutoff_npv_settings -> strategy_context [style=invis, weight=10];
+
+  legend [shape=plaintext, label="Сплошная линия — FK. Пунктир — условие JOIN.\nPK — первичный ключ, UQ — уникальное ограничение, NULL — поле допускает NULL."];
+  strategy_offer -> legend [style=invis];
+}

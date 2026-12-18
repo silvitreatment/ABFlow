@@ -1,0 +1,47 @@
+digraph RequestFlow {
+  graph [label="Пути доступа и жизненный цикл запроса", labelloc=t, labeljust=l,
+    fontsize=20, fontname="Arial", rankdir=TB, bgcolor="white", pad=0.28,
+    ranksep=0.58, nodesep=0.48, newrank=true];
+  node [shape=box, fontname="Arial", fontsize=12, margin="0.15,0.09",
+    color="#777777", style=filled, fillcolor="white"];
+  edge [fontname="Arial", fontsize=10, color="#555555", arrowsize=0.68];
+
+  publish [label="Публикация стратегии\nabflow_publisher"];
+  api [label="HTTP V2\nproduct_selection / offer_processing"];
+
+  subgraph cluster_persistent {
+    label="Схемы БД"; labeljust=l; color="#999999"; margin=16;
+    registry [label="registry\nСтратегии, версии и SQL-скрипты", fillcolor="#EFEFEF"];
+    cutoff [label="partner_settings\nПравила и глобальный Cutoff", fillcolor="#EFEFEF"];
+    { rank=same; registry; cutoff; }
+  }
+
+  prepare [label="Подготовка запроса\nСнимок реестра, Cutoff, контекст и офферы"];
+
+  subgraph cluster_runtime {
+    label="SQL-сеанс"; labeljust=l;
+    color="#999999"; margin=16;
+    bind [label="abflow_runtime · одна транзакция на запуск\nSET LOCAL abflow.request_id\nUUID из X-Request-Id или UUID сервиса"];
+    tables [label="UNLOGGED: strategy_context, strategy_offer\nRLS по id = RequestId"];
+    views [label="Представления context и offers\nJOIN таблиц по id в offers", fillcolor="#EFEFEF"];
+    scripts [label="Курсор SQL и чтение результата\nСледующий скрипт видит обновлённые статусы"];
+    rollback [label="ROLLBACK и закрытие соединения"];
+    bind -> tables [label="INSERT строк запроса"];
+    tables -> views [label="Чтение под RLS"];
+    views -> scripts;
+    scripts -> rollback;
+  }
+
+  cleanup [label="Фоновая очистка · abflow_registry\nDELETE истёкших строк, SKIP LOCKED"];
+  result [label="Ответ клиенту"];
+
+  { rank=same; publish; api; }
+  publish -> registry [label="INSERT версии и скриптов"];
+  registry -> prepare [label="снимок реестра"];
+  cutoff -> prepare [label="правила Cutoff"];
+  api -> prepare;
+  prepare -> bind;
+  { rank=same; tables; cleanup; }
+  cleanup -> tables [style=dashed, label="индексы created_at", constraint=false];
+  rollback -> result;
+}
