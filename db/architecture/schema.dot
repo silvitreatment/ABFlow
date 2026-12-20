@@ -1,5 +1,5 @@
 digraph DatabaseSchema {
-  graph [label="PostgreSQL 17 · физическая схема после миграции 018", labelloc=t,
+  graph [label="PostgreSQL 17 · физическая схема после миграции 019", labelloc=t,
     fontsize=19, fontname="Arial", rankdir=TB, bgcolor="white", pad=0.28,
     ranksep=0.55, nodesep=0.82, newrank=true, outputorder=edgesfirst];
   node [shape=plain, fontname="Arial", fontsize=11];
@@ -25,6 +25,7 @@ digraph DatabaseSchema {
 <TR><TD PORT="dco_keys" ALIGN="LEFT">dco_keys</TD><TD ALIGN="LEFT">TEXT[]</TD><TD ALIGN="LEFT"></TD></TR>
 <TR><TD PORT="checksum" ALIGN="LEFT">checksum</TD><TD ALIGN="LEFT">BYTEA</TD><TD ALIGN="LEFT"></TD></TR>
 <TR><TD PORT="created_at" ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD ALIGN="LEFT"></TD></TR>
+<TR><TD PORT="editor_data" ALIGN="LEFT">editor_data</TD><TD ALIGN="LEFT">JSONB <FONT COLOR="#555555">NULL</FONT></TD><TD ALIGN="LEFT"></TD></TR>
 </TABLE>>];
     sql_strategy_scripts [label=<
 <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#777777" BGCOLOR="white">

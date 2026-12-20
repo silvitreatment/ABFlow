@@ -7,6 +7,7 @@
 | POST | `/v2/product_selection` | Продукты, сведения о партнёре и ID стратегии |
 | POST | `/v2/offer_processing` | Исходные группы офферов с решениями и ID стратегии |
 | GET | `/health/ready` | Состояние снимка реестра |
+| GET | `/admin/session` | Проверка доступа издателя |
 | POST | `/admin/strategies/versions` | Номер сохранённой версии |
 | GET | `/admin/demo/traffic` | Последние обмены синтетического трафика в профиле `dev` |
 
@@ -95,6 +96,8 @@ curl -fsS http://127.0.0.1:8080/v2/offer_processing \
 [Маршруты и ошибки](../service/src/main/scala/abflow/http/v2/DecisionEndpoints.scala) · [Поведение при сбоях](architecture.md)
 
 ## Административные маршруты
+
+**GET `/admin/session`** проверяет заголовок `Authorization: Bearer <ключ публикации>`. Возвращает HTTP 200 и текст `publisher` с `Cache-Control: no-store`, 401 при отсутствующем или неверном ключе, 503 при отключённой публикации. Это общий ключ роли издателя. Сервер проверяет его при каждом сохранении. Ключ хранится в памяти экрана проверок до выхода, закрытия экрана или обновления страницы. Для отзыва ключа на всех устройствах смените `ABFLOW_PUBLICATION_TOKEN` и пересоздайте контейнер API. Маршруты принятия решений и готовности открыты.
 
 **POST `/admin/strategies/versions`** принимает `Authorization: Bearer <ключ публикации>`. Тело содержит `bundle`, строку `fixtures` с JSON и массив `offerFilters`. В `bundle` передаются `id`, `version`, `name`, необязательное `description`, пустой `dco_keys` и `scripts`. Каждый скрипт включает `script_type`, `script_file`, `script_sql`, `execution_order` и `enabled`. Успешный ответ имеет вид `{"version":4}`. HTTP 400 означает неверный пакет, 401 — неверный ключ, 409 — конфликт номера версии, 503 — отключённый маршрут публикации или ошибку БД. Маршрут записывает версию. Её активация выполняется отдельно. [Контракт пакета](../service/src/main/scala/abflow/strategy/registry/StrategyPublication.scala) · [Активация версии](strategies.md#активация-переключение-режима-и-откат)
 

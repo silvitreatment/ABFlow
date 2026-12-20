@@ -30,7 +30,34 @@ export function ValidationRun(props: {
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<JobKey>();
+  const [key, setKey] = useState('');
   const [token, setToken] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  async function login() {
+    const value = key.trim();
+    if (!value || checking) return;
+    setChecking(true);
+    setLoginError('');
+    try {
+      const response = await fetch('/admin/session', {
+        headers: { Authorization: `Bearer ${value}` },
+        cache: 'no-store',
+      });
+      if (response.status === 401) return setLoginError('Проверьте ключ публикации.');
+      if (!response.ok || await response.text() !== 'publisher') {
+        return setLoginError('Публикация недоступна. Проверьте настройки сервиса.');
+      }
+      setToken(value);
+      setKey('');
+    } catch {
+      setLoginError('Не удалось подключиться к сервису.');
+    } finally {
+      setChecking(false);
+    }
+  }
+
   const job = props.jobs.find(({ key }) => key === selected)
     ?? props.jobs.find(({ status }) => status === 'failed')
     ?? props.jobs.find(({ status }) => status === 'running')
@@ -62,9 +89,16 @@ export function ValidationRun(props: {
             ? <button type="button" onClick={props.onCancel}>Отменить</button>
             : <button type="button" onClick={() => { setSelected(undefined); props.onRun(); }} disabled={props.saving}>Запустить снова</button>}
           <button type="button" onClick={props.onExport} disabled={!props.passed || props.saving}>Экспорт для CI</button>
-          {props.passed && !props.published && <input type="password" aria-label="Ключ публикации"
-            placeholder="Ключ публикации" autoComplete="off" value={token}
-            onChange={(event) => setToken(event.target.value)} disabled={props.saving} />}
+          {token ? (
+            <button type="button" disabled={props.saving} onClick={() => setToken('')}>Издатель · Выйти</button>
+          ) : props.passed && !props.published && (
+            <form className="run-actions" onSubmit={(event) => { event.preventDefault(); void login(); }}>
+              <input type="password" aria-label="Ключ публикации" placeholder="Ключ публикации"
+                autoComplete="off" value={key} required disabled={checking}
+                onChange={(event) => setKey(event.target.value)} />
+              <button type="submit" disabled={checking || !key.trim()}>{checking ? 'Вход…' : 'Войти'}</button>
+            </form>
+          )}
           <button type="button" className="primary"
             disabled={!props.passed || props.saving || props.published || !token.trim()}
             onClick={() => void props.onPublish(token.trim())}>
@@ -72,6 +106,7 @@ export function ValidationRun(props: {
           </button>
         </div>
       </div>
+      {loginError && <p role="alert">{loginError}</p>}
       {props.publicationError && <p role="alert">{props.publicationError}</p>}
       <div className="run-layout">
         <section className="run-jobs" aria-labelledby="jobs-heading">

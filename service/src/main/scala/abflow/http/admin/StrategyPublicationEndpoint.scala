@@ -35,11 +35,8 @@ object StrategyPublicationEndpoint:
 final class StrategyPublicationEndpoint private (access: Option[(String, StrategyPublisher)], permit: Semaphore):
   import StrategyPublicationEndpoint.SavedVersion
 
-  private val save = endpoint.post
-    .in("admin" / "strategies" / "versions")
+  private val secured = endpoint
     .securityIn(header[Option[String]]("Authorization"))
-    .in(jsonBody[StrategyPublication])
-    .out(jsonBody[SavedVersion])
     .errorOut(statusCode.and(jsonBody[ApiError]))
     .zServerSecurityLogic[Any, StrategyPublisher] { authorization =>
       access match
@@ -52,6 +49,17 @@ final class StrategyPublicationEndpoint private (access: Option[(String, Strateg
         case Some((_, publisher)) =>
           ZIO.succeed(publisher)
     }
+
+  private val session = secured.get
+    .in("admin" / "session")
+    .out(header("Cache-Control", "no-store"))
+    .out(stringBody)
+    .serverLogic[Any](_ => _ => ZIO.succeed("publisher"))
+
+  private val save = secured.post
+    .in("admin" / "strategies" / "versions")
+    .in(jsonBody[StrategyPublication])
+    .out(jsonBody[SavedVersion])
     .serverLogic[Any] { publisher => publication =>
       if !publication.valid then
         ZIO.fail(StatusCode.BadRequest -> ApiError("INVALID_STRATEGY", "Проверьте содержимое стратегии."))
@@ -65,4 +73,4 @@ final class StrategyPublicationEndpoint private (access: Option[(String, Strateg
           }
     }
 
-  val routes = ZioHttpInterpreter().toHttp[Any](List(save))
+  val routes = ZioHttpInterpreter().toHttp[Any](List(session, save))

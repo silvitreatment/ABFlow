@@ -1,0 +1,31 @@
+name: ABFlow CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: abflow-ci
+      ABFLOW_PUBLICATION_TOKEN: ci-only-${{ github.run_id }}
+      ABFLOW_REFRESH_SECONDS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - name: Test Scala modules and build the example strategy
+        run: sbt build
+      - name: Build API and frontend images, test React components and start Compose
+        run: ./scripts/deploy.sh
+      - name: Check authorization, publish a version and verify decisions through Nginx
+        run: ./scripts/ci-smoke.sh
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down -v
