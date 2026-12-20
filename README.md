@@ -14,15 +14,6 @@ ABFlow помогает продуктовым командам и аналит�
 
 Если порт PostgreSQL занят, запустите `ABFLOW_POSTGRES_PORT=15432 ./scripts/deploy.sh`. Для редактора и API аналогично задаются `ABFLOW_UI_PORT` и `ABFLOW_PORT`. Команда `docker compose down` остановит стенд и сохранит БД. Для существующей базы сначала проверьте [порядок обновления схемы](docs/operations.md#postgresql).
 
-## Команда и архитектура
-
-Проект рассчитан на 1–3 участников. Один человек может совмещать роли.
-
-| Роль | Зона ответственности |
-|---|---|
-| Frontend engineer | [React и TypeScript](admin-ui/README.md), формы, проверка SQL в браузере, вход издателя |
-| Backend engineer | [Scala, ZIO и Tapir](docs/architecture.md), [HTTP API](docs/api.md), [PostgreSQL](db/architecture/README.md) и [миграции](db/migrations/). SQL выполняется через Doobie без ORM |
-| DevOps | [CI и схема развёртывания](docs/deployment.md), Docker Compose, Nginx и проверка готовности |
 
 <img width="513" height="675" alt="image" src="https://github.com/user-attachments/assets/14753d4e-d553-415e-9ad8-5ab09c211116" />
 <img width="1470" height="801" alt="image" src="https://github.com/user-attachments/assets/ae4b9453-aca3-45e3-8bc8-db823b627e42" />
