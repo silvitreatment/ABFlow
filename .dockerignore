@@ -4,3 +4,8 @@
 .metals
 **/target
 .env
+
+**/node_modules
+admin-ui/dist
+**/__pycache__
+.env.*
