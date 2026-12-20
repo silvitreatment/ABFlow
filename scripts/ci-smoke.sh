@@ -9,6 +9,8 @@ auth="Authorization: Bearer ${ABFLOW_PUBLICATION_TOKEN:?}"
 bundle=strategy-ci/target/example-bundle.json
 fixtures=strategy-ci/example/fixtures.json
 curl -fsS "$url/" | grep -q 'id="root"'
+curl -fsS "$url/swagger/" | grep -q 'SwaggerUIBundle'
+curl -fsS "$url/openapi-spec.yaml" | cmp - openapi-spec.yaml
 [[ $(curl -fsS "$url/health/ready") == ready ]]
 [[ $(curl -sS -o /dev/null -w '%{http_code}' "$url/admin/session") == 401 ]]
 [[ $(curl -fsS -H "$auth" "$url/admin/session") == publisher ]]

@@ -1,0 +1,456 @@
+openapi: 3.0.3
+info:
+  title: ABFlow API
+  version: 2.0.0
+  description: |
+    Выберите продукты, затем передайте полученный strategyId вместе с офферами.
+    При недоступности стратегии сервис может вернуть HTTP 200 и strategyId fallback.
+    Для публикации нажмите Authorize и введите ключ издателя без префикса Bearer.
+servers:
+  - url: /
+    description: Текущий сервер редактора
+tags:
+  - name: Решения
+  - name: Издатель
+  - name: Диагностика
+paths:
+  /v2/product_selection:
+    post:
+      tags: [Решения]
+      operationId: selectProducts
+      summary: Выбрать продукты для заявки
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SelectionRequest' }
+            example:
+              amount: 1000
+              interface: { name: Dolyame, channel: Online }
+              productTypes: [BNPL, RPK]
+      responses:
+        '200':
+          description: Продукты и идентификатор выбранной стратегии
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SelectionResponse' }
+              example:
+                products: [{ productType: BNPL }]
+                partner: { pointId: '', pointName: '', isBnplMultiOffer: false }
+                strategy: { strategyId: npv-cutoff }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v2/offer_processing:
+    post:
+      tags: [Решения]
+      operationId: processOffers
+      summary: Оценить и ранжировать офферы
+      description: Порядок и группы сохраняются. Поле order указывает позицию. У офферов без оценки нет status.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProcessingRequest' }
+            example:
+              strategyId: npv-cutoff
+              ssoId: fixture
+              bnplOffers:
+                - { offerId: low, npv: -1 }
+                - { offerId: high, npv: 20 }
+              posOffers: []
+      responses:
+        '200':
+          description: Офферы с результатами обработки
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProcessingResponse' }
+              example:
+                bnplOffers:
+                  - { offerId: low, npv: -1, status: REJ, order: 2, rejectReason: NPV_CUTOFF }
+                  - { offerId: high, npv: 20, status: AGR, order: 1 }
+                posOffers: []
+                strategy: { strategyId: npv-cutoff }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/session:
+    get:
+      tags: [Издатель]
+      operationId: checkPublisher
+      summary: Проверить ключ издателя
+      description: Сервер проверяет ключ заново при каждой публикации.
+      security: [{ PublisherKey: [] }]
+      responses:
+        '200':
+          description: Доступ разрешён
+          content:
+            text/plain:
+              schema: { type: string, enum: [publisher] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/strategies/versions:
+    post:
+      tags: [Издатель]
+      operationId: saveStrategy
+      summary: Сохранить версию стратегии в PostgreSQL
+      description: Записывает версию без активации. Выполняйте пример только на тестовой базе.
+      security: [{ PublisherKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Publication' }
+            example:
+              bundle:
+                id: swagger-example
+                name: Пример из Swagger
+                version: 1
+                dco_keys: []
+                scripts:
+                  - script_type: IS_APPLICABLE
+                    script_file: is_applicable.sql
+                    script_sql: SELECT TRUE AS applicable
+                    execution_order: 0
+                    enabled: true
+                  - script_type: PRODUCT_SELECTION
+                    script_file: product_selection.sql
+                    script_sql: SELECT unnest(product_types) AS product_type FROM context
+                    execution_order: 0
+                    enabled: true
+                  - script_type: OFFER_PROCESSING
+                    script_file: offer_processing.sql
+                    script_sql: SELECT offer_id, NULL::text AS status FROM offers
+                    execution_order: 0
+                    enabled: true
+              fixtures: >-
+                [{"name":"Выбор","endpoint":"product_selection","request":{"amount":1000,"interface":{"name":"Dolyame"},"productTypes":["BNPL"]},"response":{"products":[{"productType":"BNPL"}],"partner":{"pointId":"","pointName":"","isBnplMultiOffer":false},"strategy":{"strategyId":"swagger-example"}}},
+                {"name":"Оценка","endpoint":"offer_processing","request":{"strategyId":"swagger-example","ssoId":"demo","bnplOffers":[{"offerId":"1"}]},"response":{"strategy":{"strategyId":"swagger-example"},"bnplOffers":[{"offerId":"1"}]}}]
+              offerFilters: []
+      responses:
+        '200':
+          description: Номер сохранённой версии
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: { type: integer, minimum: 1 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Конфликт номеров версий
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /health/ready:
+    get:
+      tags: [Диагностика]
+      operationId: readiness
+      summary: Проверить свежесть снимка реестра стратегий
+      responses:
+        '200':
+          description: Сервис готов
+          content:
+            text/plain:
+              schema: { type: string, enum: [ready] }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/demo/traffic:
+    get:
+      tags: [Диагностика]
+      operationId: recentTraffic
+      summary: Последние обмены демо-трафика (только dev)
+      responses:
+        '200':
+          description: До 50 записей от новых к старым
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items: { $ref: '#/components/schemas/DemoExchange' }
+        '404': { description: Маршрут отключён вне профиля dev }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    PublisherKey:
+      type: http
+      scheme: bearer
+      description: Значение ABFLOW_PUBLICATION_TOKEN
+  parameters:
+    RequestId:
+      in: header
+      name: X-Request-Id
+      description: UUID с дефисами. Если заголовок отсутствует, сервис создаёт UUID.
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Некорректный запрос или ошибка декодирования
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+        text/plain:
+          schema: { type: string }
+    Unauthorized:
+      description: Ключ издателя отсутствует или неверен
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { code: UNAUTHORIZED, message: Проверьте ключ публикации. }
+    Unavailable:
+      description: Реестр, публикация или база данных недоступны
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    ProductType:
+      type: string
+      enum: [BNPL, POS, RPK, BNPL_BROKER, POS_BROKER, CREDIT_CARD]
+    TermType:
+      type: string
+      enum: [DAY, WEEK, MONTH, YEAR]
+    Interface:
+      oneOf:
+        - $ref: '#/components/schemas/Dolyame'
+        - $ref: '#/components/schemas/DB'
+        - $ref: '#/components/schemas/Shopping'
+        - $ref: '#/components/schemas/TInstallment'
+      discriminator:
+        propertyName: name
+    Dolyame:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, enum: [Dolyame] }
+        channel: { type: string, enum: [Online, Offline] }
+        subChannel: { type: string, enum: [Empty] }
+    DB:
+      type: object
+      required: [name, ssoId]
+      properties:
+        name: { type: string, enum: [DB] }
+        ssoId: { type: string }
+        channel: { type: string, enum: [Empty] }
+        subChannel: { type: string, enum: [Empty] }
+        platform: { type: string, enum: [Empty] }
+    Shopping:
+      type: object
+      required: [name, ssoId]
+      properties:
+        name: { type: string, enum: [Shopping] }
+        ssoId: { type: string }
+        channel: { type: string, enum: [Empty, SHOPPING_POS] }
+        subChannel: { type: string, enum: [Empty] }
+        platform: { type: string, enum: [Empty] }
+    TInstallment:
+      type: object
+      required: [name, ssoId]
+      properties:
+        name: { type: string, enum: [TInstallment] }
+        ssoId: { type: string }
+        channel: { type: string, enum: [Empty, TCB_ONLINE] }
+        subChannel: { type: string, enum: [Empty] }
+        platform: { type: string, enum: [Empty] }
+    Context:
+      type: object
+      properties:
+        amount: { type: number }
+        interface: { $ref: '#/components/schemas/Interface' }
+        partner:
+          description: Произвольный JSON. Из объекта читаются pointId, pointName, isBnplMultiOffer, channel и crmId.
+          example: { pointId: demo, pointName: Магазин, isBnplMultiOffer: false }
+        additionalFields:
+          type: object
+          additionalProperties: { type: string }
+          example: { allow_client_commission: 'false' }
+    SelectionRequest:
+      allOf:
+        - $ref: '#/components/schemas/Context'
+        - type: object
+          required: [amount, interface]
+          properties:
+            productTypes:
+              type: array
+              description: По умолчанию рассматриваются все типы.
+              items: { $ref: '#/components/schemas/ProductType' }
+    Product:
+      type: object
+      required: [productType]
+      properties:
+        productType: { $ref: '#/components/schemas/ProductType' }
+        tariffId: { type: string }
+        term: { type: integer }
+        termType: { $ref: '#/components/schemas/TermType' }
+        minAmount: { type: number }
+        maxAmount: { type: number }
+        cutoff: { type: number }
+        minClientCommission: { type: number }
+        maxClientCommission: { type: number }
+        minLoanInterestRate: { type: number }
+        maxLoanInterestRate: { type: number }
+    Strategy:
+      type: object
+      required: [strategyId]
+      properties:
+        strategyId: { type: string }
+    SelectionResponse:
+      type: object
+      required: [products, partner, strategy]
+      properties:
+        products:
+          type: array
+          items: { $ref: '#/components/schemas/Product' }
+        partner:
+          type: object
+          required: [pointId, pointName, isBnplMultiOffer]
+          properties:
+            pointId: { type: string }
+            pointName: { type: string }
+            isBnplMultiOffer: { type: boolean }
+        strategy:
+          allOf:
+            - $ref: '#/components/schemas/Strategy'
+            - type: object
+              properties:
+                testGroup: { type: string }
+    Offer:
+      type: object
+      required: [offerId]
+      properties:
+        offerId: { type: string, minLength: 1, description: Уникален среди всех групп запроса }
+        maxTerm: { type: integer }
+        maxTermType: { $ref: '#/components/schemas/TermType' }
+        applicationId: { type: string }
+        clientCommissionPercent: { type: number }
+        npv: { type: number }
+    OfferInput:
+      allOf:
+        - $ref: '#/components/schemas/Offer'
+        - type: object
+          properties:
+            offerPid: { type: string }
+            cutoffNpv: { type: number }
+            finInstitute: { type: string }
+            firstPaymentPercent: { type: integer }
+            tariffSettings:
+              type: object
+              required: [baseRate, reverseCommission, partnerCommissionType]
+              properties:
+                baseRate: { type: number }
+                reverseCommission: { type: number }
+                partnerCommissionType: { type: string }
+    OfferOutput:
+      allOf:
+        - $ref: '#/components/schemas/Offer'
+        - type: object
+          properties:
+            status: { type: string, enum: [AGR, REJ] }
+            order: { type: integer }
+            rejectReason: { type: string }
+    InputOffers:
+      type: array
+      items: { $ref: '#/components/schemas/OfferInput' }
+    OutputOffers:
+      type: array
+      items: { $ref: '#/components/schemas/OfferOutput' }
+    ProcessingRequest:
+      allOf:
+        - $ref: '#/components/schemas/Context'
+        - type: object
+          required: [strategyId, ssoId]
+          properties:
+            strategyId: { type: string, minLength: 1 }
+            ssoId: { type: string }
+            bnplOffers: { $ref: '#/components/schemas/InputOffers' }
+            posOffers: { $ref: '#/components/schemas/InputOffers' }
+            rpkOffers: { $ref: '#/components/schemas/InputOffers' }
+            brokerOffers: { $ref: '#/components/schemas/InputOffers' }
+            posBrokerOffers: { $ref: '#/components/schemas/InputOffers' }
+            creditCardOffers: { $ref: '#/components/schemas/InputOffers' }
+    ProcessingResponse:
+      type: object
+      required: [strategy]
+      properties:
+        strategy: { $ref: '#/components/schemas/Strategy' }
+        bnplOffers: { $ref: '#/components/schemas/OutputOffers' }
+        posOffers: { $ref: '#/components/schemas/OutputOffers' }
+        rpkOffers: { $ref: '#/components/schemas/OutputOffers' }
+        brokerOffers: { $ref: '#/components/schemas/OutputOffers' }
+        posBrokerOffers: { $ref: '#/components/schemas/OutputOffers' }
+        creditCardOffers: { $ref: '#/components/schemas/OutputOffers' }
+        shoppingPosOffersMeta:
+          type: object
+          required: [replacementMap]
+          properties:
+            emptyReason: { type: string }
+            replacementMap:
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/OfferOutput' }
+    Publication:
+      type: object
+      required: [bundle, fixtures, offerFilters]
+      properties:
+        bundle:
+          type: object
+          required: [id, version, name, dco_keys, scripts]
+          properties:
+            id: { type: string, pattern: '^(?!fallback$)[A-Za-z0-9._-]{1,100}$' }
+            version: { type: integer, minimum: 1 }
+            name: { type: string, minLength: 1, maxLength: 200 }
+            description: { type: string }
+            dco_keys:
+              type: array
+              maxItems: 0
+              items: { type: string }
+            scripts:
+              type: array
+              minItems: 3
+              maxItems: 4
+              description: Три основных скрипта с порядком 0. При наличии фильтров добавьте offer_filters.sql типа OFFER_PROCESSING с порядком 1.
+              items: { $ref: '#/components/schemas/Script' }
+        fixtures:
+          type: string
+          description: Строка с непустым JSON-массивом сценариев.
+        offerFilters:
+          type: array
+          items:
+            type: object
+            required: [field, operator, value]
+            properties:
+              field: { type: string }
+              operator: { type: string }
+              value: { type: string }
+              termType: { type: string }
+    Script:
+      type: object
+      required: [script_type, script_file, script_sql, execution_order, enabled]
+      properties:
+        script_type: { type: string, enum: [IS_APPLICABLE, PRODUCT_SELECTION, OFFER_PROCESSING] }
+        script_file: { type: string, enum: [is_applicable.sql, product_selection.sql, offer_processing.sql, offer_filters.sql] }
+        script_sql: { type: string, minLength: 1, description: До 256 КиБ в UTF-8 }
+        execution_order: { type: integer, enum: [0, 1] }
+        enabled: { type: boolean, enum: [true] }
+    DemoExchange:
+      type: object
+      required: [observedAt, requestId, flowId, scenario, endpoint, elapsedMs, request, response]
+      properties:
+        observedAt: { type: string, format: date-time }
+        requestId: { type: string, format: uuid }
+        flowId: { type: string, format: uuid }
+        scenario: { type: string }
+        endpoint: { type: string }
+        strategyId: { type: string }
+        httpStatus: { type: integer }
+        elapsedMs: { type: integer }
+        request: {}
+        response: {}
