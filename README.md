@@ -14,6 +14,12 @@ ABFlow помогает продуктовым командам и аналит�
 
 Если порт PostgreSQL занят, запустите `ABFLOW_POSTGRES_PORT=15432 ./scripts/deploy.sh`. Для редактора и API аналогично задаются `ABFLOW_UI_PORT` и `ABFLOW_PORT`. Команда `docker compose down` остановит стенд и сохранит БД. Для существующей базы сначала проверьте [порядок обновления схемы](docs/operations.md#postgresql).
 
+### Swagger UI
+
+Откройте [Swagger UI](http://127.0.0.1:5173/swagger/) на порту редактора. Чтобы проверить API, раскройте `GET /health/ready`, нажмите **Try it out** и **Execute**. Для публикации нажмите **Authorize** и введите ключ без префикса `Bearer`.
+
+[Спецификация OpenAPI](openapi-spec.yaml) · [Примеры запросов и ответов](docs/api.md)
+
 ## Команда и архитектура
 
 Проект рассчитан на 1–3 участников. Один человек может совмещать роли.

@@ -3,6 +3,7 @@ WORKDIR /workspace/admin-ui
 COPY admin-ui/package*.json ./
 RUN npm ci
 COPY admin-ui/ ./
+COPY openapi-spec.yaml /workspace/
 COPY db/migrations/ /workspace/db/migrations/
 COPY strategy-ci/example/ /workspace/strategy-ci/example/
 RUN npm test && npm run build

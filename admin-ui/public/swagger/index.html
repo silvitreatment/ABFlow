@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ABFlow API · Swagger UI</title>
+    <link rel="stylesheet" href="/swagger/swagger-ui.css">
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="/swagger/swagger-ui-bundle.js"></script>
+    <script>
+      SwaggerUIBundle({
+        dom_id: '#swagger-ui',
+        url: '/openapi-spec.yaml',
+        deepLinking: true,
+        validatorUrl: null,
+        persistAuthorization: false,
+      });
+    </script>
+  </body>
+</html>
